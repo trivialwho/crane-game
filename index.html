@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>trivial matters: crane game</title>
-<meta name="claude:search" content="trivial matters: a playable 3D Japanese crane game (UFO catcher, claw machine) in the bridge or hashiwatashi style: a figure box with a cat or original anime-style characters on it rests on rubber-sleeved bars, with a raised slippery bar in front and behind. Hold one button to move the claw right and a second to move it back, then it drops, grabs weakly and nudges the box until it falls through the gap. A game is 10,000 yen at 100 yen a play; each box won scores points, and the ten best scores go on a billboard with the player's name. White-framed arcade machine with clear elbowed claw arms and stacked prize boxes, physics simulation, adjustable grip, bars, friction and centre of gravity.">
+<meta name="claude:search" content="trivial matters: a playable 3D Japanese crane game (UFO catcher, claw machine) in the bridge or hashiwatashi style: a figure box with a cat or original anime-style characters on it rests on rubber-sleeved bars, with a raised slippery bar in front and behind. Hold one button to move the claw right and a second to move it back, then it drops, grabs weakly and nudges the box until it falls through the gap. A game is 10,000 yen at 100 yen a play; each box won scores points, and the final score is shown at the end. White-framed arcade machine with clear elbowed claw arms and stacked prize boxes, physics simulation, adjustable grip, bars, friction and centre of gravity.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
 <style>
@@ -16,7 +16,7 @@ h1{font-size:clamp(20px,3.4vw,32px);line-height:1.05;margin:0;font-weight:800}
 h1 small{font-size:.55em;font-weight:500;white-space:nowrap}
 .count{display:flex;gap:18px;margin:0}
 .count div{display:flex;gap:6px;align-items:baseline}
-.count dt{font-size:14px}
+.count dt{font-size:14px;white-space:nowrap}@media(max-width:380px){.count{gap:10px}.count dt{font-size:12px}#money,#plays,#points{font-size:19px}}
 .count dd{margin:0;font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
 #stage{position:relative;margin:0 10px;border-radius:18px;overflow:hidden;background:#b3164a;box-shadow:0 0 0 4px #fff,0 0 0 8px var(--deep)}
 canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none}
@@ -47,11 +47,14 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 @media(prefers-reduced-motion:reduce){#intro,#intro *{animation:none!important;transition:none}}
 #over{position:absolute;inset:0;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:10px;background:#3a0a1cf2;color:#fff;text-align:center;padding:16px;-webkit-user-select:text;user-select:text}
 body:has(#over:not([hidden])) footer{display:none}body:has(#over:not([hidden])){padding-bottom:12px}
-#over[hidden],#entry[hidden],#overNote:empty{display:none}
+#over [hidden],#over[hidden],#entry[hidden],#overNote:empty{display:none}
 #over h2{margin:0;font-size:clamp(32px,min(9vw,11vh),68px);line-height:1.05;font-weight:800;color:var(--sun);outline:0}
 #over h3{margin:4px 0 0;font-size:20px;line-height:1.2}
 #over p{margin:0;font-size:18px}
+#over #overS{font-size:clamp(40px,min(13vw,18vh),104px);line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}#over #again{margin-top:8px}
+@media(max-height:460px){#over{gap:4px;padding:6px 16px}#over h2{font-size:clamp(22px,10vh,40px)}#over #overS{font-size:clamp(28px,14vh,60px)}#over p{font-size:16px}#over #again{margin-top:4px}}
 #entry{display:grid;gap:8px;justify-items:center;font-weight:800}
+#entry small{font-size:15px;font-weight:500}
 #entry div{display:flex;gap:8px;justify-content:center}
 #entry input{font:inherit;font-size:20px;width:11em;max-width:100%;height:44px;padding:0 14px;border:0;border-radius:22px;background:#fff;color:var(--ink)}
 #entry .chip{white-space:nowrap}
@@ -142,13 +145,15 @@ footer{display:flex;justify-content:center;align-items:center;gap:clamp(24px,9vw
   <div id="win" hidden><canvas id="confetti" aria-hidden="true"></canvas><strong>Congratulations!</strong><strong lang="ja" class="ja">おめでとう！</strong><p id="winT"></p><button class="chip" id="next">Set up the next box</button></div>
   <section id="over" aria-labelledby="overH" hidden>
     <h2 id="overH" tabindex="-1">GAME OVER</h2>
+    <p id="overS"></p>
     <p id="overT"></p>
     <form id="entry" hidden>
       <label for="name">You made the top 10! Enter your name for the billboard</label>
-      <div><input id="name" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="chip">Add my name</button></div>
+      <small id="nameNote">Everyone can see it, so a nickname is best.</small>
+      <div><input id="name" type="text" aria-describedby="nameNote" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="chip">Add my name</button></div>
     </form>
     <p id="overNote" role="status"></p>
-    <h3>High scores</h3>
+    <h3 id="boardH">High scores</h3>
     <ol id="board"></ol>
     <button class="chip" id="again">Play again</button>
   </section>
@@ -207,6 +212,8 @@ const LEAN = { side: 40, height: 40, depth: 20 }, HIDE = { cx: 32, cy: 32, cz: 2
 const GRAVITY = 40, DT = 1 / 120, FLOOR = -2.9, PRICE = 100, MONEY = 10000, TRIES = MONEY / PRICE;
 const gripTorque = v => 3 + v * 2.2;      // slider 1-10
 const barFriction = v => v * 0.1;           // slider 1-10
+const BILLBOARD = false;     // true = GAME OVER also shows the ten best scores and asks for a name
+const SHEET = '';     // web address of the Google Sheet script (billboard.gs) that keeps the shared billboard; empty = each browser keeps its own scores
 const TUNING = 17;   // raise when the defaults change, so an open page does not carry old slider values over
 const DEFAULTS = { grip: 5, hold: 6, deep: 6, gap: 12, rise: 1, rub: 4, guide: true, music: true, sound: true, carry: 'normal',
   size: 'm', bw: 13, bh: 9, bl: 19,       // box width, height, length in cm, from SIZES
@@ -591,15 +598,21 @@ function start(saved) {
   let won = false, over = false;
 
   /* ---------- Game over and the billboard ---------- */
-  // Scores are kept with the page (the artifact's database). Where that is missing, such as a copy opened from disk, they stay in this browser.
+  // On claude.ai scores are kept with the page; on the web, in a Google Sheet (SHEET). Where neither can be reached they stay in this browser.
   const SLOTS = 10, KEY = 'trivial-matters-scores', within = (ms, p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
   const store = window.claude?.use ? Promise.resolve(window.claude.use('db')).catch(() => null) : Promise.resolve(null);
+  // Google answers slowly now and then, so it gets longer. The body goes as plain text: the script cannot answer the check a browser makes first for JSON.
+  const sheet = async row => { const res = await within(20000, fetch(SHEET, row ? { method: 'POST', body: JSON.stringify(row) } : undefined)), d = await within(10000, res.json()); if (!d.ok || !Array.isArray(d.scores)) throw new Error(d.error || 'billboard'); return d.scores; };
+  const remote = {      // both return null where this page has no shared billboard
+    async read() { const db = await within(10000, store); return db ? (await within(10000, db.collection('scores').orderBy('points', 'desc').limit(100).get())).docs.map(d => ({ ...d.data(), id: d.data().id ?? d.id })) : SHEET ? sheet() : null; },
+    async add(row) { const db = await within(10000, store); if (db) await within(10000, db.collection('scores').doc(row.id).set(row)); else if (SHEET) return sheet(row); else return null; return [...rows, row]; },
+  };
   const local = { read() { try { const a = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(a) ? a : []; } catch { return []; } }, add(row) { try { localStorage.setItem(KEY, JSON.stringify(rank([...local.read(), row]))); return true; } catch { return false; } } };
-  const rank = rows => rows.filter(r => r && Number.isFinite(r.points) && r.points > 0).map(r => ({ name: String(r.name ?? '').slice(0, 12), points: r.points, at: +r.at || 0, id: r.id })).sort((a, b) => b.points - a.points || a.at - b.at).slice(0, SLOTS);     // on a tie the earlier score stays ahead
+  const rank = rows => rows.filter((r, i) => r && Number.isFinite(r.points) && r.points > 0 && (!r.id || rows.findIndex(q => q?.id === r.id) === i)).map(r => ({ name: String(r.name ?? '').slice(0, 12), points: r.points, at: +r.at || 0, id: r.id })).sort((a, b) => b.points - a.points || a.at - b.at).slice(0, SLOTS);     // on a tie the earlier score stays ahead
   let rows = [], mine = null, game = 0;
   async function loadBoard() {
     let shared = [], ok = true;
-    try { const db = await within(10000, store); if (db) shared = (await within(10000, db.collection('scores').orderBy('points', 'desc').limit(100).get())).docs.map(d => ({ ...d.data(), id: d.id })); } catch { ok = false; }
+    try { shared = await remote.read() ?? []; } catch { ok = false; }
     rows = rank([...shared, ...local.read()]);
     return ok;
   }
@@ -615,8 +628,10 @@ function start(saved) {
   async function gameOver() {
     const g = ++game; over = true; mine = null; rows = []; held.x = held.z = false; $('bx').disabled = $('bz').disabled = true; $('panel').hidden = true; $('setup').setAttribute('aria-expanded', false);
     say('GAME OVER');
-    $('overT').textContent = `${score.points} points: ${score.wins} ${score.wins === 1 ? 'box' : 'boxes'} in ${TRIES} plays`;
+    $('overS').textContent = `${score.points} points`; $('overT').textContent = `You won ${score.wins} ${score.wins === 1 ? 'box' : 'boxes'} in ${TRIES} plays.`;
+    $('board').hidden = $('boardH').hidden = !BILLBOARD;
     $('entry').hidden = true; $('overNote').textContent = ''; drawBoard(true); $('over').hidden = false; $('over').scrollTop = 0; $('overH').focus({ preventScroll: true });
+    if (!BILLBOARD) { if (score.practice) $('overNote').textContent = 'Practice game: the machine was changed in Setup.'; return; }
     const ok = await loadBoard();
     if (g !== game || !over) return;
     if (!ok) $('overNote').textContent = 'The shared billboard could not be reached. These are the scores saved in this browser.';
@@ -628,13 +643,14 @@ function start(saved) {
     e.preventDefault();
     const name = $('name').value.trim(), b = $('entry').querySelector('button'), g = game;
     if (!name || b.disabled) return;
-    const row = { name, points: score.points, wins: score.wins, at: Date.now() }; let id = null, note = '';
+    const row = { name, points: score.points, wins: score.wins, at: Date.now(), id: 'g-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12) }; let now = null, note = '';
     b.disabled = true; $('overNote').textContent = 'Saving…';
-    try { const db = await within(10000, store); if (db) id = (await within(10000, db.collection('scores').add(row))).id; } catch { note = 'The shared billboard did not accept this score, so it is saved in this browser only.'; }
+    try { now = await remote.add(row); } catch { note = 'The shared billboard did not accept this score, so it is saved in this browser only.'; }
     b.disabled = false;
     if (g !== game) return;
-    if (!id) { id = 'here-' + row.at; if (!local.add({ ...row, id })) { $('overNote').textContent = 'Your score could not be saved. Please try again.'; return; } }
-    score.listed = true; mine = id; rows = rank([...rows, { ...row, id }]); drawBoard();
+    if (!now) { if (!local.add(row)) { $('overNote').textContent = 'Your score could not be saved. Please try again.'; return; } now = [...rows, row]; }
+    score.listed = true; mine = row.id; rows = rank([...now, ...local.read()]); drawBoard();
+    if (!note && !rows.some(r => r.id === mine)) note = 'Other players got in just before you, so the top 10 is now full.';
     $('entry').hidden = true; $('overNote').textContent = note || 'Your name is on the billboard!'; $('board').querySelector('.me')?.scrollIntoView({ block: 'nearest' }); $('again').focus({ preventScroll: true });
   };
   $('again').onclick = $('restart').onclick = () => {
@@ -674,7 +690,7 @@ function start(saved) {
   function lock() {
     const on = score.plays > 0, practice = on ? score.practice : changed();
     $('tune').disabled = on; $('restart').hidden = !on; $('restart').disabled = phase !== 'idle'; $('lock').hidden = !on && !practice;
-    $('lockT').textContent = on ? 'The machine is locked during a game.' + (practice ? ' This is a practice game: its score will not go on the billboard.' : ' Start a new game to change it.') : 'With these changes, the next game is practice: its score will not go on the billboard.';
+    $('lockT').textContent = on ? 'The machine is locked during a game.' + (practice ? BILLBOARD ? ' This is a practice game: its score will not go on the billboard.' : ' This is a practice game on a changed machine.' : ' Start a new game to change it.') : 'With these changes, the next game is a practice game' + (BILLBOARD ? ': its score will not go on the billboard.' : '.');
   }
 
   /* ---------- Sound ---------- */
