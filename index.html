@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>trivial matters: crane game</title>
+<meta name="claude:search" content="trivial matters: a playable 3D Japanese crane game (UFO catcher, claw machine) in the bridge or hashiwatashi style: a figure box with a cat or original anime-style characters on it rests on rubber-sleeved bars, with a raised slippery bar in front and behind. Hold one button to move the claw right and a second to move it back, then it drops, grabs weakly and nudges the box until it falls through the gap. A game is 10,000 yen at 100 yen a play; each box won scores points, and the ten best scores go on a billboard with the player's name. White-framed arcade machine with clear elbowed claw arms and stacked prize boxes, physics simulation, adjustable grip, bars, friction and centre of gravity.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light;--pink:#d81e5b;--deep:#9c0f3d;--ink:#3a0a1c;--pale:#fff0f4;--sun:#ffd21f;--sky:#19a7e0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--pink);color:var(--ink);font:500 16px/1.4 "M PLUS Rounded 1c",system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;-webkit-user-select:none;user-select:none}
+header{color:#fff;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;justify-content:space-between;padding:10px 16px}
+h1{font-size:clamp(20px,3.4vw,32px);line-height:1.05;margin:0;font-weight:800}
+h1 small{font-size:.55em;font-weight:500;white-space:nowrap}
+.count{display:flex;gap:18px;margin:0}
+.count div{display:flex;gap:6px;align-items:baseline}
+.count dt{font-size:14px}
+.count dd{margin:0;font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
+#stage{position:relative;margin:0 10px;border-radius:18px;overflow:hidden;background:#b3164a;box-shadow:0 0 0 4px #fff,0 0 0 8px var(--deep)}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#views{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}
+#tools{position:absolute;right:10px;top:10px;display:flex;gap:6px}
+.chip{font:inherit;font-size:14px;font-weight:800;min-height:44px;padding:0 14px;border:0;border-radius:22px;background:#fff;color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--deep);color:#fff}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+#msg{position:absolute;left:50%;bottom:14px;translate:-50% 0;background:#fff;border-radius:22px;padding:8px 18px;font-weight:800;text-align:center;width:max-content;max-width:calc(100% - 24px)}
+#win{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#d81e5be0;color:#fff;text-align:center;padding:16px}
+#win[hidden]{display:none}
+#win::before{content:"";position:absolute;left:50%;top:50%;width:220vmax;height:220vmax;margin:-110vmax;background:repeating-conic-gradient(#ffd21f38 0 9deg,#0000 9deg 18deg);animation:spin 40s linear infinite}
+#win>*{position:relative}#win #confetti{position:absolute;object-fit:cover;pointer-events:none}
+#win strong{font-size:clamp(24px,min(8.6vw,11vh),76px);line-height:1.05;font-weight:800;color:var(--sun);-webkit-text-stroke:.16em var(--deep);paint-order:stroke fill;animation:pop .7s cubic-bezier(.2,1.6,.4,1) both}
+#win .ja{color:#fff;font-size:clamp(21px,min(7.4vw,9.4vh),64px);animation-delay:.15s}
+@keyframes pop{from{transform:scale(.2) rotate(-8deg);opacity:0}}@keyframes spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#win::before,#win strong{animation:none}}
+#win p{margin:0;font-size:18px}
+@media(max-height:460px){#win{gap:2px;padding:2px 12px}#win strong{font-size:clamp(18px,8vh,34px)}#win .ja{font-size:clamp(16px,7vh,30px)}#win p{font-size:14px}}
+#over{position:absolute;inset:0;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:10px;background:#3a0a1cf2;color:#fff;text-align:center;padding:16px;-webkit-user-select:text;user-select:text}
+body:has(#over:not([hidden])) footer{display:none}body:has(#over:not([hidden])){padding-bottom:12px}
+#over[hidden],#entry[hidden],#overNote:empty{display:none}
+#over h2{margin:0;font-size:clamp(32px,min(9vw,11vh),68px);line-height:1.05;font-weight:800;color:var(--sun);outline:0}
+#over h3{margin:4px 0 0;font-size:20px;line-height:1.2}
+#over p{margin:0;font-size:18px}
+#entry{display:grid;gap:8px;justify-items:center;font-weight:800}
+#entry div{display:flex;gap:8px;justify-content:center}
+#entry input{font:inherit;font-size:20px;width:11em;max-width:100%;height:44px;padding:0 14px;border:0;border-radius:22px;background:#fff;color:var(--ink)}
+#entry .chip{white-space:nowrap}
+#board{list-style:none;margin:0;padding:0;width:min(420px,100%);font-variant-numeric:tabular-nums}
+#board li{display:grid;grid-template-columns:2em 1fr auto;gap:10px;align-items:baseline;padding:4px 12px;border-bottom:1px solid #ffffff2e;text-align:left;font-size:17px}
+#board li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#board li.me{background:var(--sun);color:var(--ink);border-radius:8px}
+@media(min-width:601px) and (max-height:760px){#board{width:min(640px,100%);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,auto);grid-auto-flow:column;column-gap:20px}}
+#panel{position:absolute;right:10px;top:62px;width:min(310px,calc(100% - 20px));max-height:calc(100% - 72px);overflow:auto;background:#fff;border-radius:16px;padding:14px 16px;display:grid;gap:10px}
+#panel[hidden]{display:none}
+#panel label{display:grid;grid-template-columns:1fr auto;font-size:15px;font-weight:800}
+#panel input[type=range]{grid-column:1/-1;width:100%;height:32px;accent-color:var(--pink);margin:0}
+#panel .tick{grid-template-columns:auto 1fr;gap:10px;align-items:center;min-height:36px}
+#panel .tick input{width:22px;height:22px;accent-color:var(--pink);margin:0}
+#panel .pick{display:grid;gap:6px;font-size:15px}
+#panel .pick div{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#panel .pick button{padding:0 4px}#panel .pick button[aria-pressed=true]{background:var(--deep)}
+#panel h2{font-size:18px;line-height:1.2;margin:4px 0 0}
+#panel p{margin:0;font-size:14px}
+#panel .chip{background:var(--pale)}
+footer{display:flex;justify-content:center;align-items:center;gap:clamp(24px,9vw,90px);padding:18px 16px 14px}
+.push{display:grid;justify-items:center;gap:6px;color:#fff;font-weight:800;font-size:15px}
+.push button{width:84px;height:84px;border-radius:50%;border:5px solid #fff;padding:0;cursor:pointer;touch-action:none;box-shadow:0 7px 0 var(--deep);-webkit-touch-callout:none}
+.push button:disabled{filter:saturate(.35) brightness(.8);cursor:default}
+.push button.on{transform:translateY(5px);box-shadow:0 2px 0 var(--deep)}
+.push svg{width:44px;height:44px;display:block;margin:auto;pointer-events:none}
+#bx{background:var(--sun)}#bz{background:var(--sky)}
+@media(max-width:600px){#views{right:10px;justify-content:space-between}#tools{top:62px;left:10px;justify-content:space-between}#panel{top:auto;bottom:10px;left:10px;width:auto;max-height:36%}#msg{font-size:15px}}
+@media(max-height:560px){.push button{width:60px;height:60px}footer{padding:10px 16px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>trivial matters <small>橋渡し crane game</small></h1>
+  <dl class="count">
+    <div><dt>Money</dt><dd id="money">¥10,000</dd></div>
+    <div><dt>Plays left</dt><dd id="plays">100</dd></div>
+    <div><dt>Score</dt><dd id="points">0</dd></div>
+  </dl>
+</header>
+<main id="stage">
+  <canvas id="c" aria-label="Crane game machine: a prize on four bars under a two-armed claw"></canvas>
+  <div id="views" role="group" aria-label="Camera"></div>
+  <div id="tools"><button class="chip" id="reset">Reset box</button><button class="chip" id="setup" aria-expanded="false" aria-controls="panel">Setup</button></div>
+  <div id="msg" role="status">Loading the machine…</div>
+  <div id="panel" hidden>
+    <h2>Machine</h2>
+    <label for="grip">Grip strength <output id="gripO"></output><input id="grip" type="range" min="1" max="10" step="1"></label>
+    <label for="hold">Box lift before the grip loosens <output id="holdO"></output><input id="hold" type="range" min="3" max="26" step="1"></label>
+    <label for="deep">Extra claw depth <output id="deepO"></output><input id="deep" type="range" min="0" max="10" step="0.5"></label>
+    <label for="gap">Gap between bars <output id="gapO"></output><input id="gap" type="range" min="10" max="20" step="0.5"></label>
+    <label for="rise">Front and back bars raised by <output id="riseO"></output><input id="rise" type="range" min="0" max="6" step="0.5"></label>
+    <label for="rub">Middle bar friction <output id="rubO"></output><input id="rub" type="range" min="1" max="10" step="1"></label>
+    <p>The front and back bars always have about a third of the middle bars’ friction.</p>
+    <div class="pick"><b id="carryL">Balanced carry</b><div id="carry" role="group" aria-labelledby="carryL"></div></div>
+    <p>Come down exactly over a level box’s centre of gravity and the claw carries it up and back. It slips out on the way: with luck it falls through the gap, otherwise the bars catch it.</p>
+    <h2>Prize box</h2>
+    <!-- Only the standard box for now. To offer the other shapes again, remove "display:none" here. -->
+    <div class="pick" style="display:none"><b id="sizeL">Size and shape</b><div id="size" role="group" aria-labelledby="sizeL"></div></div>
+    <p id="sizeO"></p>
+    <div class="pick"><b id="weightL">Centre of gravity</b><div id="weight" role="group" aria-labelledby="weightL"></div></div>
+    <p id="weightO"></p>
+    <div id="byHand">
+    <div class="pick"><b id="cyL">Centre of gravity, height</b><div id="cy" role="group" aria-labelledby="cyL"></div></div>
+    <div class="pick"><b id="cxL">Centre of gravity, side to side</b><div id="cx" role="group" aria-labelledby="cxL"></div></div>
+    <div class="pick"><b id="czL">Centre of gravity, depth</b><div id="cz" role="group" aria-labelledby="czL"></div></div>
+    <p>While this panel is open, the pink dot shows the centre of gravity.</p>
+    </div>
+    <p>Changing the box or moving a bar puts the box back at the start.</p>
+    <h2>Display and sound</h2>
+    <label class="tick" for="guide"><input id="guide" type="checkbox">Show aiming guide</label>
+    <label class="tick" for="music"><input id="music" type="checkbox">Music while the claw moves</label>
+    <label class="tick" for="sound"><input id="sound" type="checkbox">Sound effects</label>
+    <button class="chip" id="defaults">Back to default settings</button>
+  </div>
+  <div id="win" hidden><canvas id="confetti" aria-hidden="true"></canvas><strong>Congratulations!</strong><strong lang="ja" class="ja">おめでとう！</strong><p id="winT"></p><button class="chip" id="next">Set up the next box</button></div>
+  <section id="over" aria-labelledby="overH" hidden>
+    <h2 id="overH" tabindex="-1">GAME OVER</h2>
+    <p id="overT"></p>
+    <form id="entry" hidden>
+      <label for="name">You made the top 10! Enter your name for the billboard</label>
+      <div><input id="name" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="chip">Add my name</button></div>
+    </form>
+    <p id="overNote" role="status"></p>
+    <h3>High scores</h3>
+    <ol id="board"></ol>
+    <button class="chip" id="again">Play again</button>
+  </section>
+</main>
+<footer>
+  <div class="push"><button id="bx" disabled aria-label="Hold to move right"><svg viewBox="0 0 24 24" fill="none" stroke="#3a0a1c" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>1. Hold: right</div>
+  <div class="push"><button id="bz" disabled aria-label="Hold to move back"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M5 11l7-7 7 7"/></svg></button>2. Hold: back</div>
+</footer>
+<script type="module">
+// Units: 1 = 10 cm. +x is right, +y up, +z towards the player.
+const $ = id => document.getElementById(id);
+const say = t => { $('msg').textContent = t; };
+
+/* ---------- Tuning: everything that decides how the machine plays ---------- */
+const BOX = { x: 1.2, y: 0.9, z: 2.2, mass: 1, startX: 0 };   // standard box; the artwork is drawn at this size
+const BAR = { r: 0.09, len: 6.2, outerGrip: 0.35 }; // outer (front/back) bars have 35% of the middle bars' friction
+const CLAW = {
+  home: { x: -1.55, y: 4.68, z: 2.0 }, maxX: 1.6, minZ: -2.0, low: 2.07,
+  // Arm angles in radians. closed = tips together like < >, open = each tip out where the elbow was when closed.
+  pivot: 0.6, open: 0.09, closed: -0.538, over: 0.17,   // over: how far a hook can spring outwards when it lands on something
+  speed: 1.1, drop: 1.8, lift: 1.5, push: 0.07, spring: 7, sway: 0.17,   // spring: how gently hooks give way; sway: how far the claw slips sideways past a bar
+  // Upper and lower arm are equally long, with the elbow halfway down. Right arm outline from its pivot when open; the left arm is mirrored. The last two pieces are the curved hook: nearly flat when closed, so it carries weight.
+  damp: 22, drag: 2,   // stop the arms swinging: damp brakes the motor, drag also slows a limp arm. Higher = stiffer
+  idle: 4, soft: 6,   // the empty arm stays closed while the other lifts, but only weakly: it swings aside when the box leans on it and can never carry the box. idle = most push, soft = stiffness
+  topple: 70,   // how hard the lifting arm pushes a box over that stands on end
+  beside: 0.25,   // box standing on end or with one end down in the gap: a claw this far off the box's middle (share of its width) lifts one side, even if both hooks touch. A level box needs one hook alone on its edge
+  weak: 0.05,     // share of the grip left once the claw has loosened
+  shove: 1.8, spin: 6,     // fastest the claw can knock the box along (10 cm a second) and turn it (radians a second)
+  help: { from: 0.3, push: 14 },     // rolling a box caught by its edge or with one end down: from this angle on, this much extra turn
+  steady: 30,     // how strongly a box held by both hooks resists rolling further over
+  slant: 0.75,     // held by a raised corner, a half-fallen box turns this far (radians)
+  outer: 0.6, steep: 0.62,     // a box this far out rests on a front or back bar; its outer end goes up to this slope (sine)
+  angled: 0.14, tipOver: 26,     // box on its long edge: from this angle to the bars (radians) the closer arm tips it over at a corner, and how hard
+  lip: 0.3,        // a hook that lands further in than this is on top of the box, not on its edge
+  tilt: 0.5,       // the same when one hook lifts it by a corner
+  corner: 0.4, turn: 1.8, swing: 0.65,     // grab beside the middle: least leverage (1 = at the end of the box), how fast the box turns, and the most it turns in one grab (radians)
+  sag: 0.2,       // lifted by both hooks, a lying box may lean this far (radians) before the claw lets it drop back flat
+  // Balanced carry: how close (10 cm) the claw's middle must be to the box's centre of gravity, side to side and front to back
+  balance: { off: null, normal: [0.12, 0.08], easy: [0.2, 0.13] }, carry: 0.9,     // carry: how fast it travels with the box
+  slips: [0.3, 1.5], spill: 4, edgeRoll: 7, slick: 0.05,     // a carried box slips out after this many seconds of the way back, turning up to this fast (radians a second); the bars are this slippery while it falls; a box on its long edge also rolls, or it could never fit
+  twist: 80,      // how strongly the bars' rubber sleeves stop the box turning round
+  spare: 0.35,     // extra lift one hook may give before it lets go of a box that will not roll
+  tipGrip: 1.6,   // rubber hook tips hold a sloping box; the arms themselves are slippery plastic
+  pts: [[0, 0], [1.24, -0.575], [0.9, -1.9], [0.8, -2.09], [0.58, -2.17]],
+};
+// Prizes in cm (width, height, length), each with a claw length (1 = standard), a gap between the middle bars and a distance to the outer bars that suit it
+const SIZES = {
+  s: { name: 'Small', points: 10, bw: 10, bh: 8, bl: 19, claw: 0.94, gap: 11, outer: 1.55 },
+  m: { name: 'Standard', points: 10, bw: 13, bh: 9, bl: 19, claw: 1, gap: 12, outer: 1.62 },
+  l: { name: 'Large', points: 10, bw: 15, bh: 11, bl: 26, claw: 1.1, gap: 15, outer: 1.9 },
+  tall: { name: 'Square tube', points: 20, bw: 10, bh: 10, bl: 22, claw: 0.9, gap: 13.5, outer: 1.7 },
+  // A cube is as wide as it is long, so a gap it can fall through cannot also hold it. It starts on the back pair of bars, and the middle gap takes it at any angle.
+  cube: { name: 'Cube', points: 30, bw: 12, bh: 12, bl: 12, claw: 1, gap: 16.5, outer: 1.85, back: true },
+};
+const LEAN = { side: 40, height: 40, depth: 20 }, HIDE = { cx: 32, cy: 32, cz: 20 };   // how far the centre of gravity moves, % of the way to the face: the choices in Setup, and the most a random box can have
+const GRAVITY = 40, DT = 1 / 120, FLOOR = -2.9, PRICE = 100, MONEY = 10000, TRIES = MONEY / PRICE;
+const gripTorque = v => 3 + v * 2.2;      // slider 1-10
+const barFriction = v => v * 0.1;           // slider 1-10
+const TUNING = 17;   // raise when the defaults change, so an open page does not carry old slider values over
+const DEFAULTS = { grip: 5, hold: 6, deep: 6, gap: 12, rise: 1, rub: 4, guide: true, music: true, sound: true, carry: 'normal',
+  size: 'm', bw: 13, bh: 9, bl: 19,       // box width, height, length in cm, from SIZES
+  weight: 'random',        // 'random' = every new box hides its centre of gravity somewhere else, 'set' = chosen in Setup
+  cx: 0, cy: 0, cz: 0 };       // centre of gravity, % of the way from the middle to the right / top / front face
+
+let THREE, RAPIER;
+try {
+  [THREE, RAPIER] = await Promise.all([
+    import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'),
+    import('https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js').then(m => m.default ?? m),
+  ]);
+  await RAPIER.init();
+  const hot = window.claude?.hot;
+  hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+} catch (e) {
+  console.error(e);
+  say('The machine could not load. Check your connection and reload.');
+}
+
+function start(saved) {
+  saved = saved ?? {};
+  const old = saved.set ?? {}, keep = saved.v === TUNING ? old : Object.fromEntries(['guide', 'music', 'sound'].filter(k => k in old).map(k => [k, old[k]]));
+  const set = { ...DEFAULTS, ...keep };
+  const score = { plays: 0, wins: 0, since: 0, points: 0, listed: false, ...('points' in (saved.score ?? {}) ? saved.score : {}) };     // listed: this game's name is already on the billboard
+
+  /* ---------- Physics ---------- */
+  const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
+  world.timestep = DT;
+  const { RigidBodyDesc: RB, ColliderDesc: CD } = RAPIER;
+  const G_ARM = 1, G_BOX = 2, G_FIX = 4, groups = (own, hits) => (own << 16) | hits;
+  const zRot = a => ({ x: 0, y: 0, z: Math.sin(a / 2), w: Math.cos(a / 2) });
+
+  const bars = [[1, false], [-1, false], [1, true], [-1, true]].map(([side, outer]) => {
+    const body = world.createRigidBody(RB.fixed());
+    const col = world.createCollider(CD.cylinder(BAR.len / 2, BAR.r).setRotation(zRot(Math.PI / 2))
+      .setCollisionGroups(groups(G_FIX, G_ARM | G_BOX)), body);
+    return { side, outer, body, col };
+  });
+  world.createCollider(CD.cuboid(8, 0.2, 9).setTranslation(0, FLOOR - 0.2, 0).setFriction(0.9).setCollisionGroups(groups(G_FIX, G_BOX)));
+  // Clear screens round the bars keep the prize in: left, right, back, front
+  const walls = [[-3.0, 0, 0.1, 3], [3.0, 0, 0.1, 3], [0, -2.52, 3, 0.1], [0, 2.6, 3, 0.1]].map(([x, z, hx, hz]) =>
+    world.createCollider(CD.cuboid(hx, 4, hz).setTranslation(x, 1, z).setFriction(0.1).setCollisionGroups(groups(G_FIX, G_BOX))));
+
+  const box = world.createRigidBody(RB.dynamic().setAngularDamping(0.6).setLinearDamping(0.1).setCcdEnabled(true));
+  const boxCol = world.createCollider(CD.cuboid(BOX.x / 2, BOX.y / 2, BOX.z / 2).setMass(BOX.mass).setFriction(0.5).setRestitution(0.03)
+    .setCollisionGroups(groups(G_BOX, G_ARM | G_BOX | G_FIX)), box);
+
+  const pos = { ...CLAW.home };
+  const hub = world.createRigidBody(RB.kinematicPositionBased().setTranslation(pos.x, pos.y, pos.z));
+  const hubCol = world.createCollider(CD.cuboid(0.78, 0.46, 0.42).setCollisionGroups(groups(G_ARM, G_BOX)), hub);
+
+  const pieces = CLAW.pts.slice(1).map((b, i) => {
+    const a = CLAW.pts[i], dx = b[0] - a[0], dy = b[1] - a[1];
+    return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, a: Math.atan2(dy, dx), h: Math.hypot(dx, dy) / 2, t: i > 1 ? 0.03 : 0.05, w: i > 1 ? 0.13 : 0.1 };
+  });
+  const range = s => s > 0 ? [CLAW.closed, CLAW.open + CLAW.over] : [-CLAW.open - CLAW.over, -CLAW.closed];
+  const arms = [1, -1].map(s => {
+    const body = world.createRigidBody(RB.dynamic().setRotation(zRot(s * CLAW.closed)).setTranslation(pos.x + s * CLAW.pivot, pos.y, pos.z).setGravityScale(0).setCanSleep(false).setCcdEnabled(true));
+    const cols = pieces.map(p => world.createCollider(CD.roundCuboid(p.h - 0.01, p.t - 0.02, p.w - 0.02, 0.02).setTranslation(s * p.x, p.y, 0)
+      .setRotation(zRot(s > 0 ? p.a : Math.PI - p.a)).setMass(0.2).setFriction(0.35).setCollisionGroups(groups(G_ARM, G_BOX | G_FIX)), body));
+    const jd = RAPIER.JointData.revolute({ x: s * CLAW.pivot, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
+    jd.limitsEnabled = true;
+    jd.limits = range(s);
+    const joint = world.createImpulseJoint(jd, hub, body, true);
+    return { s, body, cols, joint };
+  });
+
+  // Longer or shorter arms for the chosen box; the closed tips still meet and the open tips still sit under the elbows.
+  const ARM = { pts: CLAW.pts, low: CLAW.low, top: CLAW.home.y }; let clawSize = 1;
+  const elbowX = () => CLAW.pivot + CLAW.pts[1][0] * Math.cos(CLAW.closed) - CLAW.pts[1][1] * Math.sin(CLAW.closed);   // how far out the elbow is when closed
+  function sizeClaw(k) {
+    clawSize = k; CLAW.pts = ARM.pts.map(([x, y]) => [x * k, y * k]);
+    const [tx, ty] = CLAW.pts.at(-1), tipX = a => CLAW.pivot + tx * Math.cos(a) - ty * Math.sin(a);
+    const solve = to => { let lo = -1.2, hi = 0.8; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (tipX(m) < to) lo = m; else hi = m; } return lo; };
+    CLAW.closed = solve(-0.013); CLAW.open = solve(elbowX());
+    CLAW.low = ARM.low + 2.17 * (k - 1); CLAW.home.y = ARM.top + 2.17 * (k - 1);
+    for (const a of arms) {
+      a.cols.forEach((c, i) => { const p = pieces[i]; c.setHalfExtents({ x: p.h * k - 0.01, y: p.t - 0.02, z: p.w - 0.02 }); c.setTranslationWrtParent({ x: a.s * p.x * k, y: p.y * k, z: 0 }); });
+      a.joint.setLimits(...range(a.s));
+    }
+  }
+  const heavy = () => { const g = gravityPoint(); return new THREE.Vector3(g.x, g.y, g.z).applyQuaternion(new THREE.Quaternion().copy(box.rotation())); };     // from the box's middle to its centre of gravity, in the room
+  const gravityPoint = () => ({ x: set.cx / 100 * set.bw / 20, y: set.cy / 100 * set.bh / 20, z: set.cz / 100 * set.bl / 20 });
+  function applySettings() {
+    if (SIZES[set.size].claw !== clawSize) sizeClaw(SIZES[set.size].claw);
+    for (const b of bars) {
+      b.body.setTranslation({ x: 0, y: b.outer ? set.rise / 10 : 0, z: b.side * (b.outer ? SIZES[set.size].outer : set.gap / 20 + BAR.r) }, true);
+      b.rub = barFriction(set.rub) * (b.outer ? BAR.outerGrip : 1); b.col.setFriction(b.rub);
+      b.col.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
+    }
+    const x = set.bw / 10, y = set.bh / 10, z = set.bl / 10, k = BOX.mass / 12;             // same weight at every size
+    boxCol.setHalfExtents({ x: x / 2, y: y / 2, z: z / 2 });
+    boxCol.setMassProperties(BOX.mass, gravityPoint(), { x: k * (y * y + z * z), y: k * (x * x + z * z), z: k * (x * x + y * y) }, { x: 0, y: 0, z: 0, w: 1 });
+    boxCol.setFriction(1); // arm contacts average with this, bar contacts take the bar's value
+  }
+  let carry = false, back = false, slip = 0, spilt = 0;                                                           // a balanced carry under way; the box was carried this play; pause while the claw lets go of it
+  function resetBox() {
+    carry = false; slip = spilt = 0;
+    box.setTranslation({ x: BOX.startX, y: BAR.r + set.bh / 20 + (SIZES[set.size].back ? set.rise / 10 : 0) + 0.01, z: SIZES[set.size].back ? -(set.gap / 20 + BAR.r + SIZES[set.size].outer) / 2 : 0 }, true);
+    box.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    box.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    box.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  }
+  // A new box: its weight sits somewhere else inside.
+  const reweigh = () => { if (set.weight === 'random') for (const k in HIDE) set[k] = Math.round((Math.random() * 2 - 1) * HIDE[k]); };
+  if (!(saved.box && saved.v === TUNING)) reweigh();
+  applySettings();
+  resetBox();
+  if (saved.box && saved.v === TUNING) { box.setTranslation(saved.box.p, true); box.setRotation(saved.box.r, true); }
+
+  /* ---------- Machine: right, back, drop, grab, lift, return, release ---------- */
+  let phase = 'idle', timer = 0, pushed = 0, grabY = 0, rest = null, tip = null, claw = 'closed', grip = 1;   // claw: closed (travelling), open, or grip
+  const held = { x: false, z: false };
+  const TEXT = {
+    idle: 'Hold button 1 to move the claw right', moveX: 'Let go to stop', waitZ: 'Hold button 2 to move the claw back',
+    moveZ: 'Let go and the claw drops', open: 'Opening the claw…', drop: 'Going down…', grab: 'Grabbing…', lift: 'Lifting…',
+    top: 'Lifting…', home: 'Returning…', release: 'Returning…', won: 'It fell through!', carry: 'Balanced carry! Will it drop in?',
+  };
+  function go(p) {
+    phase = p; timer = 0; if (p === 'idle') { back = false; slip = 0; }
+    if (p === 'drop' || p === 'grab') for (const a of arms) for (const [i, c] of a.cols.entries()) {   // hooks glide off an edge on the way down, then grip
+      c.setCollisionGroups(groups(G_ARM, G_BOX | G_FIX)); c.setFriction(p === 'drop' ? 0.03 : i > 1 ? CLAW.tipGrip : 0.35); c.setFrictionCombineRule(RAPIER.CoefficientCombineRule[p === 'drop' ? 'Min' : 'Average']);
+    }
+    say(p === 'idle' && score.plays >= TRIES ? 'That was your last play' : TEXT[carry && (p === 'top' || p === 'home') ? 'carry' : p]);
+    $('bx').disabled = !(p === 'idle' && score.plays < TRIES || p === 'moveX');
+    $('bz').disabled = !(p === 'waitZ' || p === 'moveZ');
+    if (p === 'idle' || p === 'waitZ') sfx('ready');
+    if (p === 'grab') sfx('grab');
+  }
+  // Lowest head height that keeps both hooks just clear of any bar under them. As the arms close the hooks swing
+  // lower, so the head eases up with them: the claw always closes fully onto the box, even right above a bar.
+  const HOOK = 0.14, GAP = 0.045;
+  function barLimit() {
+    let y = -9;
+    for (const a of arms) {
+      const t = a.s * angleOf(a.body), drop = Math.max(...CLAW.pts.slice(2).map(([px, py]) => -(px * Math.sin(t) + py * Math.cos(t))));
+      for (const b of bars) {
+        const p = b.body.translation(), dz = Math.max(0, Math.abs(pos.z - p.z) - HOOK), r = BAR.r + GAP;
+        if (dz < r) y = Math.max(y, p.y + Math.sqrt(r * r - dz * dz) + drop);
+        if (Math.abs(pos.z - p.z) < 0.5) y = Math.max(y, p.y + BAR.r + 0.5);   // the head itself
+      }
+    }
+    return y;
+  }
+  // Near miss: the claw sways a little so the hooks slip past the bar instead of landing on it.
+  function slipPast() {
+    const need = HOOK + BAR.r + GAP + 0.005;
+    for (const b of bars) {
+      const d = pos.z - b.body.translation().z, over = need - Math.abs(d);
+      if (over > 0 && over < CLAW.sway + 0.005 && pos.y - barLimit() < 0.35) return void toward('z', pos.z + Math.sign(d) * over, 0.5);
+    }
+  }
+  const swaying = () => bars.some(b => { const o = HOOK + BAR.r + GAP - Math.abs(pos.z - b.body.translation().z); return o > 0 && o < CLAW.sway; });
+  const topY = () => Math.max(CLAW.home.y, 2.4 + set.bl / 10);   // clears a long box standing on end
+  // Only the head landing on the box, or a hook sprung out as far as it goes, stops the descent.
+  const blocked = () => {
+    let hit = false;
+    if (arms.some(a => a.forced)) hit = true;
+    world.contactPair(hubCol, boxCol, m => { if (m.numContacts() > 0) hit = true; });
+    return hit;
+  };
+  const touches = c => { let hit = false; world.contactPair(c, boxCol, m => { if (m.numContacts() > 0) hit = true; }); return hit; };
+  const toward = (k, to, v) => { const d = to - pos[k], s = v * DT; pos[k] = Math.abs(d) <= s ? to : pos[k] + Math.sign(d) * s; return pos[k] === to; };
+
+  // One hook under the box and the other arm empty: the loaded arm keeps its place and the empty arm stays closed but yields,
+  // so the lifted side can roll right over instead of being caught by the other hook.
+  let level = null, levelAx = 0, flatY = 0, wait = 0, struck = 0, roll = null, turn = null, corner = false, nick = false, poised = -1, closer = 0, dump = null, slant = false;                                                         // slope of a lying box held by both hooks, and the axis it is measured on
+  let aside = 0;                                                                             // where the box sat beside the claw when the arms began to close
+  // Both hooks right under the centre of gravity of a level box: the claw keeps its grip and takes the box all the way out to the front.
+  function balanced() {
+    const tol = CLAW.balance[set.carry], ax = axes(), g = gravityPoint(), c = new THREE.Vector3().copy(box.translation()).addScaledVector(ax[0], g.x).addScaledVector(ax[1], g.y).addScaledVector(ax[2], g.z);
+    return !!tol && Math.abs(ax[2].y) < 0.1 && Math.max(...ax.map(v => Math.abs(v.y))) > 0.98 && Math.abs(c.x - pos.x) < tol[0] && Math.abs(c.z - pos.z) < tol[1];
+  }
+  // A hook on a corner: the arm pulls that corner in as it closes and rises, so the box turns round. The further out along the box and to the side, the more.
+  function cornered() {
+    const ax = axes(), dz = pos.z - box.translation().z - heavy().z, lever = Math.max(CLAW.corner, Math.abs(dz) / (set.bl / 20));
+    if (slant) return { way: -Math.sign(aside) * Math.sign(ax[2].z * ax[2].y), left: CLAW.slant, keep: CLAW.slant * 0.8 };
+    if (Math.abs(ax[2].y) > 0.25 || Math.abs(aside) < 0.05) return null;
+    const left = Math.min(CLAW.swing, 0.8 * lever * (0.35 + 0.65 * Math.min(1, Math.abs(aside) / 0.7)));
+    return { way: -Math.sign(aside) * (dz < 0 ? -1 : 1), left, keep: left / 2 };
+  }
+  // Standing on its long edge at an angle to the bars, with the claw down around one corner: which arm is closer to the box there (1 right, -1 left, 0 = not that pose).
+  function angled() {
+    const ax = axes(), up = Math.abs(ax[0].y) > Math.abs(ax[1].y) ? 0 : 1, dim = [set.bw, set.bh], c = box.translation(), dz = pos.z - c.z, l = ax[2].clone().multiplyScalar(Math.sign(ax[2].z) || 1), lean = Math.atan2(l.x, l.z);
+    if (dim[up] <= dim[1 - up] || Math.abs(ax[2].y) > 0.8 || Math.abs(ax[up].y) < 0.5 || Math.abs(lean) < CLAW.angled || Math.abs(lean) > 1.2 || Math.abs(dz) < 0.2 * set.bl / 20) return 0;
+    const mid = c.x + l.x / l.z * dz - pos.x;                                                  // the middle of the box, level with the claw
+    return Math.abs(mid) > elbowX() + 0.1 ? 0 : Math.sign(mid) || Math.sign(lean * dz) || 1;
+  }
+  // Lying on its wide side with one end down in the gap, held by a corner of the raised end: the box turns to a slant (seen as a rhombus) and stays on that side.
+  function slanting() {
+    const ax = axes(), dz = pos.z - box.translation().z, d = Math.abs(ax[2].y);
+    return set.bw > set.bh && d > 0.25 && d < 0.85 && Math.abs(ax[1].y) > 0.45 && dz * Math.sign(ax[2].z * ax[2].y) > -0.3 && Math.abs(aside) > 0.1;
+  }
+  // Resting out on a front or back bar, held on its outer half: that end goes up and the box slides down into the hole. Returns the side it is on (1 front, -1 back).
+  function outward() {
+    const ax = axes(), z = box.translation().z, s = Math.sign(z);
+    return !SIZES[set.size].back && Math.abs(z) > CLAW.outer && Math.abs(ax[2].y) < 0.6 && Math.abs(ax[2].z) > 0.6 && (pos.z - z) * s > 0.08 && Math.abs(aside) < set.bw / 20 + 0.35 ? { s, t: 1.6, on: false } : null;
+  }
+  function oneSided() {
+    if (carry) { for (const a of arms) { a.at = a.s * angleOf(a.body); a.empty = false; a.mode = 'squeeze'; } const p = box.translation(); carry = { x: p.x - pos.x, z: p.z - pos.z, t: CLAW.slips[0] + Math.random() * (CLAW.slips[1] - CLAW.slips[0]) }; level = tip = roll = null; wait = 0; say(TEXT.carry); return; }
+    for (const a of arms) { a.at = a.s * angleOf(a.body); a.empty = a.at < CLAW.closed + 0.02; }
+    const long = Math.abs(axes()[2].y) > 0.8 && set.bl > 1.3 * Math.max(set.bw, set.bh);                      // standing on end
+    const dipped = !long && Math.abs(axes()[2].y) > 0.25 && set.size !== 'cube';                // one end down in the gap, the other up on a bar
+    // Work along the box's own edges, so a box that lies turned or sloping still rolls about its length.
+    const ax = axes(), dim = [set.bw / 10, set.bh / 10, set.bl / 10], by = k => (a, b) => Math.abs(ax[b][k]) - Math.abs(ax[a][k]);
+    const up = [0, 1, 2].sort(by('y'))[0], along = closer && up !== 2 ? 2 : [0, 1, 2].filter(i => i !== up).sort(by('z'))[0], across = 3 - up - along;
+    const flat = up !== 2 && dim[across] >= dim[up], thin = up !== 2 && !flat && !dipped;                   // lying on its wide side, or standing on its long edge
+    // A level box rolls only if an open hook touched its edge on the way down. Any other grab beside the middle turns it instead.
+    const reach = elbowX() - dim[across] / 2, by1 = Math.abs(aside), level1 = thin || flat && (!dipped || slant) || !!dump, rolls = closer ? true : level1 ? nick && by1 < reach + CLAW.lip : by1 > CLAW.beside * set.bw / 10;
+    if (closer) for (const a of arms) a.empty = a.s !== closer;
+    else if (arms[0].empty === arms[1].empty && rolls) for (const a of arms) a.empty = a.s !== Math.sign(aside);
+    poised = thin && !rolls ? up : -1;
+    if (level1 && !rolls) for (const a of arms) a.empty = false;     // an ordinary lift: up a little, and down again
+    const lone = arms[0].empty !== arms[1].empty; level = (flat || thin) && !lone ? ax[across].y : null; levelAx = across; flatY = ax[across].y; wait = 0;
+    for (const a of arms) a.mode = !lone ? 'squeeze' : a.empty ? 'slack' : 'hold';
+    tip = roll = null;
+    // By one corner: that arm lifts and the other goes limp, so the box tilts and keeps its new angle.
+    if (!lone && corner && flat && !dump && level !== null) for (const a of arms) if (a.s === Math.sign(aside)) a.mode = 'hold'; else { a.empty = true; slacken(a); a.cols.forEach((c, i) => { if (i > 1) c.setCollisionGroups(groups(G_ARM, G_FIX)); }); }
+    if (!lone) return;
+    const s = arms[0].empty ? arms[1].s : arms[0].s, su = Math.sign(ax[up].y), sa = Math.sign(ax[across].x) * s, edge = [0, 0, 0]; edge[across] = sa * dim[across] / 2; edge[up] = -su * dim[up] / 2;
+    tip = { s, up, across, su, sa, edge, w: dim[across], in: 0, a: Math.atan2(dim[across], dim[up]), y: pos.y };   // a: how far it must roll to fall over by itself
+    tip.high = dim[across] * Math.sin(tip.a) + CLAW.spare;
+    if (closer) { tip.high += 1.5; tip.dip = true; roll = { t: 1, up, across, su, sa, from: -1, push: CLAW.tipOver }; }     // the closer arm tips it over, whether its hook gets under the edge or only leans on the side
+    else if (level1) { tip.high += 0.5; tip.dip = true; roll = { t: 1, up, across, su, sa }; }           // caught by the edge: the bars hold the far side, so it rolls instead of sliding along
+    if (dipped && !thin && !closer) { tip.high += 2; tip.dip = true; roll = { t: 1, up, across, su, sa }; }                                                                  // its raised end starts well above the hook
+    if (long) { tip.high = 0.9 * dim[up]; tip.shove = 1.2; }              // push it over from the side on the way up
+    tip.x = edgeX();
+    const idle = arms.find(a => a.empty); slacken(idle);
+    idle.cols.forEach((c, i) => { if (i > 1) c.setCollisionGroups(groups(G_ARM, G_FIX)); });   // its closed tip slides past the box instead of lifting the far side
+  }
+  const axes = () => { const q = box.rotation(), Q = new THREE.Quaternion(q.x, q.y, q.z, q.w); return [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(v => new THREE.Vector3(...v).applyQuaternion(Q)); };
+  const edgeX = () => { const ax = axes(); return box.translation().x + tip.edge.reduce((x, e, i) => x + e * ax[i].x, 0); };
+  const rolled = () => { const ax = axes(); return Math.atan2(ax[tip.across].y * tip.sa, ax[tip.up].y * tip.su); };
+  // Rolled past its balance point: the loaded hook slips out, so the box falls over instead of being carried back up.
+  function tipped() {
+    const a = rolled();
+    tip.in = Math.max(tip.in, Math.min((tip.x - edgeX()) * tip.s, tip.w * (1 - Math.cos(a)) * 2) / (2.1 * clawSize));     // the lifted edge swings inwards as the box rolls, and the hook follows it, but does not chase a box that only slides
+    if (rest) tip.y = pos.y;
+    if ((a < -1.5 ? a + 2 * Math.PI : a) < tip.a + 0.12 && pos.y - tip.y < tip.high) return;   // too high without rolling: let go, or the box would swing round
+    tip = null;
+    for (const a of arms) { slacken(a); a.empty = false; }                                    // both arms go limp, so neither pushes the falling box back
+  }
+  // The box slips out of the claw on the way back and falls inside the machine, one side first: through the gap with luck, or onto the bars.
+  function slipOut() {
+    const r = k => (Math.random() * 2 - 1) * k, g = heavy();                                    // the heavy side drops first
+    carry = false; back = true; slip = 0.6; spilt = 0.9; letGo();
+    box.setAngvel({ x: r(CLAW.spill) + g.z * 10, y: r(1), z: Math.abs(axes()[set.bw > set.bh ? 0 : 1].y) < 0.6 ? r(1) : (Math.random() < 0.5 ? -1 : 1) * CLAW.edgeRoll * Math.random() - g.x * 6 }, true);
+  }
+  const letGo = () => { for (const a of arms) for (const c of a.cols) c.setCollisionGroups(groups(G_ARM, G_FIX)); };
+  function slacken(a) { a.mode = 'slack'; for (const c of a.cols) { c.setFriction(0.03); c.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min); } }
+  function machine() {
+    timer += DT;
+    if (phase === 'idle') toward('y', topY(), 1);
+    if (phase === 'idle' && held.x && !won && !over && score.plays < TRIES) { score.plays++; score.since++; counters(); go('moveX'); }
+    else if (phase === 'moveX') { if (toward('x', CLAW.maxX, CLAW.speed) || !held.x) go('waitZ'); }
+    else if (phase === 'waitZ' && held.z) go('moveZ');
+    else if (phase === 'moveZ') { if (toward('z', CLAW.minZ, CLAW.speed) || !held.z) { pushed = 0; go('open'); } }
+    else if (phase === 'open') { claw = 'open'; if (timer > 0.7) { nick = false; go('drop'); } }
+    else if (phase === 'drop') {
+      if (arms.some(a => a.s === Math.sign(box.translation().x - pos.x) && a.cols.some((c, i) => i > 0 && touches(c)))) nick = true;
+      if (blocked()) pushed += CLAW.drop * DT;
+      slipPast();
+      if (toward('y', Math.max(CLAW.low - set.deep / 10, barLimit()), CLAW.drop) && !swaying() || pushed > CLAW.push || timer > 5) { 
+        aside = box.translation().x - pos.x; carry = balanced(); if (barLimit() > CLAW.low - set.deep / 10 + 0.25) nick = false;      // held up by a bar, the hook cannot get under the edge
+        dump = carry ? null : outward(); if (dump) nick = false;
+        closer = carry || nick || dump ? 0 : angled(); slant = !carry && !nick && !dump && !closer && slanting(); turn = carry || nick || closer || dump ? null : cornered(); corner = !!turn; go('grab'); }
+    }
+    else if (phase === 'grab') { claw = 'grip'; grip = 1; pos.y = Math.max(pos.y, Math.min(barLimit(), pos.y + 1.5 * DT)); if (timer > 0.9) { rest = { y: box.translation().y, q: box.rotation() }; go('lift'); oneSided(); } }
+    else if (phase === 'lift') {
+      if (rest) {                                                   // measure the lift from the moment the box starts to move
+        const q = box.rotation(), same = Math.abs(q.x * rest.q.x + q.y * rest.q.y + q.z * rest.q.z + q.w * rest.q.w);
+        grabY = pos.y; if (same < 0.9995 || Math.abs(box.translation().y - rest.y) > 0.02) rest = null;
+      }
+      if (tip) tipped();
+      if (level !== null && Math.abs(axes()[levelAx].y - level) > (corner ? CLAW.tilt : CLAW.sag)) { level = null; wait = 0.5; for (const a of arms) { slacken(a); a.empty = false; } }     // sliding off one hook: pause and let it drop back flat
+      if (dump && dump.done) grip = CLAW.weak; else grip = dump || tip || carry ? 1 : Math.max(CLAW.weak, Math.min(1, 1 - (pos.y - grabY - set.hold / 10) / 0.1));   // loosens partway up, so the box drops back onto the bars
+      if (wait > 0) wait -= DT; else if (toward('y', topY(), CLAW.lift)) go('top'); }
+    else if (phase === 'top') { if (!carry) grip = CLAW.weak; if (timer > 0.4) go('home'); }
+    else if (phase === 'home') {
+      if (carry && (timer > carry.t || box.translation().z > 1.1)) slipOut();
+      if (!carry) letGo();                                                                      // nothing stays hanging on an arm on the way home
+      if (slip > 0) { slip -= DT; claw = slip > 0.25 ? 'open' : 'closed'; return; }
+      const v = carry ? Math.min(CLAW.carry, 0.1 + timer) : 1.8, a = toward('x', CLAW.home.x, v), b = toward('z', CLAW.home.z, v);
+      if (carry && box.translation().y < pos.y - 3.2 * clawSize) { carry = false; back = true; }                    // it slipped off on the way
+      if (a && b) go(back ? 'idle' : 'release'); }
+    else if (phase === 'release') { claw = timer < 0.7 ? 'open' : 'closed';
+      if (timer > 1.3) go('idle'); }   // let go of anything still held, then close
+    if (box.translation().y < -0.9 && !won && !over) win();
+    if (phase === 'idle' && score.plays >= TRIES && !won && !over && (timer > 5 || timer > 1.2 && Math.hypot(...Object.values(box.linvel())) < 0.3)) gameOver();     // the last box has come to rest
+  }
+
+  const angleOf = b => { const q = b.rotation(), a = 2 * Math.atan2(q.z, q.w); return a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a; };
+  // Hard mechanical stop: whatever the arm hits, it stays on its hinge and inside its range.
+  function hinge(a) {
+    const [lo, hi] = range(a.s), raw = angleOf(a.body), ang = Math.max(lo, Math.min(hi, raw)), h = hub.translation(), p = a.body.translation(), q = a.body.rotation();
+    a.forced = a.s > 0 ? raw > hi + 0.01 : raw < lo - 0.01;
+    const off = Math.hypot(p.x - h.x - a.s * CLAW.pivot, p.y - h.y, p.z - h.z) + Math.hypot(q.x, q.y);
+    if (ang === raw && off < 0.02) return;
+    a.body.setTranslation({ x: h.x + a.s * CLAW.pivot, y: h.y, z: h.z }, true);
+    a.body.setRotation(zRot(ang), true);
+    a.body.setAngvel({ x: 0, y: 0, z: ang === raw ? a.body.angvel().z : 0 }, true);
+    if (ang !== raw) a.body.setLinvel(hub.linvel(), true);
+  }
+  // Gentle push that keeps a corner-balanced box falling the way it already leans.
+  function topple(ax) {
+    const long = ax.reduce((a, b) => Math.abs(b.y) > Math.abs(a.y) ? b : a), s = Math.sign(long.y) * Math.sign(long.x || 1) * 10;
+    box.applyTorqueImpulse({ x: 0, y: 0, z: -s * DT }, true);
+  }
+  const heading = ax => { const v = Math.abs(ax[2].y) < 0.7 ? ax[2] : ax[0]; return Math.atan2(v.x, v.z); };     // which way the box points, seen from above
+  function step() {
+    machine();
+    hub.setNextKinematicTranslation(pos);
+    const max = gripTorque(set.grip) * grip;
+    for (const a of arms) {
+      const up = claw === 'grip' && phase !== 'grab' ? a.mode : 'squeeze';
+      const goal = a.s * (up === 'hold' ? a.at - 0.03 - (tip ? tip.in + (tip.shove ?? 0) : 0) : up === 'slack' ? CLAW.closed : claw === 'grip' ? CLAW.closed - 0.4 : claw === 'open' ? CLAW.open : CLAW.closed);
+      const v = a.body.angvel().z, off = goal - angleOf(a.body), springy = up === 'slack' && a.empty;
+      const t = (springy ? CLAW.soft * off : 120 * off) - (springy ? 1 : CLAW.damp) * v;
+      const lim = up === 'slack' ? (a.empty ? CLAW.idle : 0.4) : up === 'hold' && tip?.shove ? CLAW.topple : claw === 'grip' ? (carry || dump && !dump.done ? 40 : max) : phase === 'drop' ? CLAW.spring : 22;
+      a.body.resetTorques(false);
+      a.body.addTorque({ x: 0, y: 0, z: Math.max(-lim, Math.min(lim, t)) - CLAW.drag * v }, true);
+    }
+    // Propped on a side screen, or on one corner against the back or front one: let it slide down until it lies on a face.
+    const ax = axes(), corner = Math.max(...ax.map(v => Math.abs(v.y))) < 0.99, lean = corner && !tip && (touches(walls[0]) || touches(walls[1]) || Math.max(...ax.map(v => Math.abs(v.x))) < 0.97 && (touches(walls[2]) || touches(walls[3])));
+    if (lean) topple(ax);
+    if (roll) {                                                                                 // help the lifted side round, on past the diamond pose
+      const a = Math.atan2(ax[roll.across].y * roll.sa, ax[roll.up].y * roll.su);
+      if (!tip) roll.t -= DT;
+      if (roll.t < 0 || a > 1.5) roll = null;
+      else if (a > (roll.from ?? CLAW.help.from) && (!roll.push || (roll.on ||= arms.some(a => a.cols.some(touches))))) { const t = ax[roll.across].clone().multiplyScalar(roll.sa).cross(ax[roll.up].clone().multiplyScalar(roll.su)).multiplyScalar((roll.push ?? CLAW.help.push) * DT); box.applyTorqueImpulse({ x: t.x, y: t.y, z: t.z }, true); }
+    }
+    for (const b of bars) b.col.setFriction(lean ? 0.01 : tip?.shove || tip?.dip ? 1 : dump?.on ? 0.03 : spilt > 0 ? CLAW.slick : b.rub);
+    if (spilt > 0) spilt -= DT;
+    // Out on a front or back bar: once the claw has hold of it, the outer end goes up, straight, until the box slides into the hole.
+    if (dump && (phase === 'lift' || phase === 'top' || phase === 'home')) {
+      dump.on ||= arms.some(a => a.cols.some(touches));
+      if (dump.on) {
+        const w = new THREE.Vector3().copy(box.angvel()), l = ax[2], slope = l.y * Math.sign(l.z) * dump.s, z = box.translation().z * dump.s; dump.t -= DT;
+        if (slope > CLAW.steep || z < 0.75) dump.done = true;
+        w.addScaledVector(l, -w.dot(l) * 0.3); w.y *= 0.8;
+        if (!dump.done) w.x += (-dump.s * 1.6 - w.x) * 0.3;
+        box.setAngvel({ x: w.x, y: w.y, z: w.z }, true);
+        const v = box.linvel(); if (z > 0.3 && slope > 0.2) box.setLinvel({ x: v.x, y: v.y, z: v.z - dump.s * 14 * DT }, true);
+        if (dump.t < 0 || z < 0.3) dump = null;
+      }
+    } else if (dump && phase === 'idle') dump = null;
+    if (turn && (phase !== 'grab' && phase !== 'lift' && phase !== 'top')) turn = null;
+    if (turn && (turn.at !== undefined || arms.some(a => a.cols.some(touches)))) { const w = box.angvel(), before = turn.at ?? (turn.at = heading(ax)), now = heading(ax); turn.left -= Math.max(0, Math.sin(now - before) * turn.way); turn.at = now;
+      const y = turn.left > (phase === 'grab' ? turn.keep : 0) ? (arms.some(a => a.cols.some(touches)) ? CLAW.turn : Math.max(0, w.y * turn.way)) : Math.max(0, w.y * turn.way) * (1 - CLAW.twist * DT); box.setAngvel({ x: w.x, y: y * turn.way, z: w.z }, true); }     // some of the turn is kept for the lift, and the flat hooks do not square the box up again
+    else if (!carry && Math.abs(ax[2].y) < 0.2 && bars.some(b => touches(b.col))) { const w = box.angvel(), k = 1 - CLAW.twist * DT; box.setAngvel({ x: w.x, y: w.y * k, z: w.z }, true); }   // rubber sleeves resist a lying box turning round on them (a leaning one must stay free to fall)
+    // Held by both hooks, a lying box may tilt but not spin on past the tilt and roll over.
+    if (phase === 'lift' && (level !== null || wait > 0)) { const w = box.angvel(), y = ax[levelAx].y - flatY; if (y * w.z * Math.sign(ax[levelAx].x) > 0) box.setAngvel({ x: w.x, y: w.y, z: w.z * (1 - CLAW.steady * DT) }, true); }
+    // On its long edge and not caught by the edge: the box may sway and turn, but comes down on that edge again.
+    if (poised >= 0) {
+      const u = ax[poised].clone().multiplyScalar(Math.sign(ax[poised].y)), long = ax[2], off = new THREE.Vector3().crossVectors(u, new THREE.Vector3(0, 1, 0)).dot(long);
+      if (phase === 'idle' || phase === 'grab' || u.y < 0.6) poised = -1;
+      else if (Math.abs(off) > 0.08) { const w = new THREE.Vector3().copy(box.angvel()); w.addScaledVector(long, (off * 5 - w.dot(long)) * 0.3); box.setAngvel({ x: w.x, y: w.y, z: w.z }, true); }
+    }
+    if (carry && phase !== 'grab' && phase !== 'release') {                              // steadied while it travels: kept level, and in the same place between the hooks
+      const u = ax.reduce((a, b) => Math.abs(b.y) > Math.abs(a.y) ? b : a).clone(), h = hub.linvel(), p = box.translation(), v = box.linvel(); if (u.y < 0) u.negate();
+      box.setAngvel({ x: -u.z * 6, y: 0, z: u.x * 6 }, true); box.setLinvel({ x: h.x + (carry.x - p.x + pos.x) * 6, y: v.y, z: h.z + (carry.z - p.z + pos.z) * 6 }, true);
+    }
+    world.step();
+    // A closing hook can squeeze the box and shoot it away. While the claw is on it, and just after, it moves no faster than a push.
+    struck = touches(hubCol) || arms.some(a => a.cols.some(touches)) ? 0.15 : struck - DT;
+    if (struck > 0) {
+      const v = box.linvel(), w = box.angvel(), h = Math.min(1, CLAW.shove / (Math.hypot(v.x, v.z) || 1)), k = Math.min(1, CLAW.spin / (Math.hypot(w.x, w.y, w.z) || 1));
+      if (h < 1 || v.y > CLAW.shove) box.setLinvel({ x: v.x * h, y: Math.min(v.y, CLAW.shove), z: v.z * h }, true);
+      if (k < 1) box.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, true);
+    }
+    arms.forEach(hinge);
+  }
+
+  let won = false, over = false;
+
+  /* ---------- Game over and the billboard ---------- */
+  // Scores are kept with the page (the artifact's database). Where that is missing, such as a copy opened from disk, they stay in this browser.
+  const SLOTS = 10, KEY = 'trivial-matters-scores', within = (ms, p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+  const store = window.claude?.use ? Promise.resolve(window.claude.use('db')).catch(() => null) : Promise.resolve(null);
+  const local = { read() { try { const a = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(a) ? a : []; } catch { return []; } }, add(row) { try { localStorage.setItem(KEY, JSON.stringify(rank([...local.read(), row]))); return true; } catch { return false; } } };
+  const rank = rows => rows.filter(r => r && Number.isFinite(r.points) && r.points > 0).map(r => ({ name: String(r.name ?? '').slice(0, 12), points: r.points, at: +r.at || 0, id: r.id })).sort((a, b) => b.points - a.points || a.at - b.at).slice(0, SLOTS);     // on a tie the earlier score stays ahead
+  let rows = [], mine = null, game = 0;
+  async function loadBoard() {
+    let shared = [], ok = true;
+    try { const db = await within(10000, store); if (db) shared = (await within(10000, db.collection('scores').orderBy('points', 'desc').limit(100).get())).docs.map(d => ({ ...d.data(), id: d.id })); } catch { ok = false; }
+    rows = rank([...shared, ...local.read()]);
+    return ok;
+  }
+  function drawBoard(wait) {
+    $('board').replaceChildren(...Array.from({ length: SLOTS }, (_, i) => {
+      const r = rows[i], li = document.createElement('li'), cell = (tag, t) => { const e = document.createElement(tag); e.textContent = t; li.append(e); };
+      cell('span', i + 1 + '.'); cell('b', r ? r.name : wait ? '…' : '–'); cell('span', r ? r.points + ' points' : '');
+      if (r && mine && r.id === mine) li.className = 'me';
+      return li;
+    }));
+  }
+  const qualifies = () => score.points > 0 && !score.listed && (rows.length < SLOTS || score.points > rows[SLOTS - 1].points);
+  async function gameOver() {
+    const g = ++game; over = true; mine = null; rows = []; held.x = held.z = false; $('bx').disabled = $('bz').disabled = true; $('panel').hidden = true; $('setup').setAttribute('aria-expanded', false);
+    say('GAME OVER');
+    $('overT').textContent = `${score.points} points: ${score.wins} ${score.wins === 1 ? 'box' : 'boxes'} in ${TRIES} plays`;
+    $('entry').hidden = true; $('overNote').textContent = ''; drawBoard(true); $('over').hidden = false; $('over').scrollTop = 0; $('overH').focus({ preventScroll: true });
+    const ok = await loadBoard();
+    if (g !== game || !over) return;
+    if (!ok) $('overNote').textContent = 'The shared billboard could not be reached. These are the scores saved in this browser.';
+    drawBoard(); $('entry').hidden = !qualifies();
+    if (!$('entry').hidden) $('name').focus({ preventScroll: true });
+  }
+  $('entry').onsubmit = async e => {
+    e.preventDefault();
+    const name = $('name').value.trim(), b = $('entry').querySelector('button'), g = game;
+    if (!name || b.disabled) return;
+    const row = { name, points: score.points, wins: score.wins, at: Date.now() }; let id = null, note = '';
+    b.disabled = true; $('overNote').textContent = 'Saving…';
+    try { const db = await within(10000, store); if (db) id = (await within(10000, db.collection('scores').add(row))).id; } catch { note = 'The shared billboard did not accept this score, so it is saved in this browser only.'; }
+    b.disabled = false;
+    if (g !== game) return;
+    if (!id) { id = 'here-' + row.at; if (!local.add({ ...row, id })) { $('overNote').textContent = 'Your score could not be saved. Please try again.'; return; } }
+    score.listed = true; mine = id; rows = rank([...rows, { ...row, id }]); drawBoard();
+    $('entry').hidden = true; $('overNote').textContent = note || 'Your name is on the billboard!'; $('board').querySelector('.me')?.scrollIntoView({ block: 'nearest' }); $('again').focus({ preventScroll: true });
+  };
+  $('again').onclick = () => {
+    game++; over = false; Object.assign(score, { plays: 0, wins: 0, since: 0, points: 0, listed: false }); $('over').hidden = true; $('name').value = '';
+    who = (who + 1) % CAST.length; wear(); fresh(); counters(); if (phase === 'idle') go('idle');
+  };
+  function win() {
+    const got = SIZES[set.size].points;
+    won = true; score.wins++; score.points += got; counters(); sfx('win');
+    $('winT').textContent = `${carry || back ? 'Balanced carry! You got it' : 'The prize dropped'} after ${score.since} ${score.since === 1 ? 'play' : 'plays'}: +${got} points.`;
+    $('next').textContent = score.plays < TRIES ? 'Set up the next box' : 'See your score';
+    setTimeout(() => { if (won) { $('win').hidden = false; confetti(); $('next').focus({ preventScroll: true }); } }, 900);
+  }
+  // Paper confetti bursting from both lower corners, then drifting down over the message
+  function confetti() {
+    const c = $('confetti'), g = c.getContext('2d'), k = Math.min(2, devicePixelRatio || 1), w = c.width = c.clientWidth * k, h = c.height = c.clientHeight * k, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const C = ['#ffd21f', '#19a7e0', '#ffffff', '#7be08f', '#ff9ec4', '#ff8a3d'], rnd = (a, b) => a + Math.random() * (b - a);
+    const bits = Array.from({ length: 170 }, (_, i) => { const s = i % 2 ? 1 : -1; return { x: still ? rnd(0, w) : s < 0 ? 0 : w, y: still ? rnd(0, h) : h * 0.9, vx: -s * rnd(0.15, 1.05) * w, vy: -rnd(0.9, 2) * h, a: rnd(0, 6), va: rnd(-7, 7), f: rnd(0, 6), r: rnd(5, 10) * k, c: C[i % 6], round: i % 5 === 0, t: rnd(0, 0.5) }; });
+    let last = performance.now();
+    const paintBits = now => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now; g.clearRect(0, 0, w, h); let left = false;
+      for (const b of bits) {
+        if (!still && (b.t -= dt) < 0) { b.vy = Math.min(b.vy + 2.4 * h * dt, 0.28 * h); b.vx *= 1 - 1.6 * dt; b.x += (b.vx + Math.sin(b.f += 3 * dt) * 0.05 * w) * dt; b.y += b.vy * dt; b.a += b.va * dt; }
+        if (b.y > h + 20 || !still && b.t > 0) { left ||= b.t > 0; continue; }
+        left = true; g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.scale(1, still ? 0.8 : Math.cos(b.f * 2)); g.fillStyle = b.c; if (b.round) { g.beginPath(); g.arc(0, 0, b.r * 0.6, 0, 7); g.fill(); } else g.fillRect(-b.r, -b.r / 2, b.r * 2, b.r); g.restore();
+      }
+      if (left && !still && won) requestAnimationFrame(paintBits);
+    };
+    paintBits(last);
+  }
+  function fresh() { won = false; score.since = 0; $('win').hidden = true; reweigh(); applySettings(); resetBox(); }
+  function counters() {
+    $('money').textContent = '¥' + (MONEY - score.plays * PRICE).toLocaleString('en'); $('plays').textContent = TRIES - score.plays; $('points').textContent = score.points;
+  }
+
+  /* ---------- Sound ---------- */
+  let ac, band;
+  function tone(f, at, len, type = 'triangle', v = 0.12) {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+    o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+  }
+  function sfx(n) {
+    if (!ac || !set.sound) return;
+    if (n === 'ready') { tone(880, 0, 0.12); tone(1175, 0.1, 0.18); }
+    if (n === 'grab') tone(160, 0, 0.25, 'square', 0.05);
+    if (n === 'win') [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.3));
+  }
+  function wakeAudio() {
+    if (ac) return void ac.resume();
+    try {
+      ac = new AudioContext();
+      band = ac.createGain(); band.gain.value = 0; band.connect(ac.destination);
+    } catch { ac = undefined; }
+  }
+
+  // Original arcade loop: 8 bars of 8 eighth notes. Numbers are semitones above C; '.' is a rest.
+  const TUNE = {
+    beat: 0.17,
+    lead: '12 . 16 19 . 16 12 16 | 14 . 17 21 . 17 14 . | 19 . 16 12 . 16 19 24 | 23 . 21 19 . 17 14 . | 12 . 16 19 . 16 12 16 | 21 . 17 14 . 17 21 . | 19 21 23 24 . 23 21 19 | 24 . 19 . 24 . . .',
+    bass: '0 7 5 9 0 7 9 5 5 9 0 7 7 7 0 0',                                  // root for each half bar
+  };
+  const lead = TUNE.lead.split(/[ |]+/), bass = TUNE.bass.split(' ').map(Number), hz = n => 261.63 * 2 ** (n / 12);
+  let beatNo = 0, nextBeat = 0, playing = false;
+  function note(f, t, len, type, v) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g).connect(band); o.start(t); o.stop(t + len + 0.02);
+  }
+  function music() {                                                            // called every frame; books notes a moment ahead
+    if (!ac) return;
+    const on = set.music && phase !== 'idle' && !won;
+    if (on !== playing) {
+      playing = on; band.gain.cancelScheduledValues(ac.currentTime); band.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, on ? 0.02 : 0.12);
+      if (on) { beatNo = 0; nextBeat = ac.currentTime + 0.06; }
+    }
+    if (!on) return;
+    if (nextBeat < ac.currentTime - 0.3) nextBeat = ac.currentTime + 0.05;      // the tab was asleep
+    while (nextBeat < ac.currentTime + 0.2) {
+      const i = beatNo++ % lead.length, root = bass[Math.floor(i / 4)], t = nextBeat;
+      if (lead[i] !== '.') { note(hz(+lead[i]), t, 0.3, 'triangle', 0.13); note(hz(+lead[i] + 12), t, 0.12, 'sine', 0.035); }
+      if (i % 2 === 0) note(hz(root - 24), t, 0.22, 'triangle', 0.15);
+      else { note(hz(root + 4 - (root === 9 || root === 2 ? 1 : 0)), t, 0.09, 'square', 0.014); note(hz(root + 7), t, 0.09, 'square', 0.014); }
+      nextBeat += TUNE.beat;
+    }
+  }
+
+  /* ---------- Scene: modelled on a white-framed arcade bridge machine ---------- */
+  const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(34, 1, 0.1, 60);
+  scene.add(new THREE.HemisphereLight('#ffffff', '#c3cddd', 1.3));
+  const sun = new THREE.DirectionalLight('#ffffff', 1.25);
+  sun.position.set(-2, 9.5, 4.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 6; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
+  Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 6, bottom: -6, near: 1, far: 20 }); scene.add(sun);
+  {
+    // Strip lights for reflections on plastic, metal and shrink-wrap
+    const room = new THREE.Scene(); room.background = new THREE.Color('#59616e');
+    for (const [x, y, z, w, h, d] of [[0, 6, 0, 7, 0.2, 1], [0, 6, 3.5, 7, 0.2, 0.7], [-6, 1, 1, 0.2, 6, 0.8], [6, 1, 1, 0.2, 6, 0.8], [0, 1, 7, 5, 1, 0.2]]) {
+      const l = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 5, 5) })); l.position.set(x, y, z); room.add(l);
+    }
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(room, 0.03).texture; pm.dispose();
+  }
+  const mat = (color, roughness = 0.5, metalness = 0, more) => new THREE.MeshStandardMaterial({ color, roughness, metalness, envMapIntensity: 0.35, ...more });
+  const clear = (color, opacity) => mat(color, 0.08, 0, { transparent: true, opacity, envMapIntensity: 1.6, depthWrite: false });
+  function mesh(geo, m, parent = scene, x = 0, y = 0, z = 0, cast = true) {
+    const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o;
+  }
+  const cube = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+  const rod = (r, len) => new THREE.CylinderGeometry(r, r, len, 24).rotateZ(Math.PI / 2);
+  function paint(w, h, draw) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  }
+  const FONT = '"M PLUS Rounded 1c",system-ui,sans-serif';
+  const INK = '#24404a', MINT = '#8fd8cf', DEEP = '#3fa79d', ROSE = '#ee5f95';
+
+  // The arcade behind the glass: soft lights and neighbouring machines
+  scene.background = paint(1200, 800, (g, w, h) => {
+    const f = g.createLinearGradient(0, 0, 0, h); f.addColorStop(0, '#5b4a78'); f.addColorStop(0.55, '#8a5a78'); f.addColorStop(1, '#3a3350'); g.fillStyle = f; g.fillRect(0, 0, w, h);
+    const hue = [330, 185, 45, 275, 15, 200, 95];
+    for (let i = 0; i < 70; i++) {
+      const x = (i * 0.618034 % 1) * w, y = (i * 0.754878 % 1) * h, r = 18 + (i * 37) % 60, b = g.createRadialGradient(x, y, 0, x, y, r), c = hue[i % 7];
+      b.addColorStop(0, `hsla(${c},85%,72%,.5)`); b.addColorStop(0.75, `hsla(${c},85%,66%,.28)`); b.addColorStop(1, `hsla(${c},85%,60%,0)`); g.fillStyle = b; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+  });
+
+  /* Prize box art: an original mint cafe-cat figure box with an oval window */
+  const oval = (g, x, y, a, b, r = 0) => { g.beginPath(); g.ellipse(x, y, a, b, r, 0, 7); g.fill(); };
+  function cat(g, x, y, s) {
+    g.save(); g.translate(x, y); g.scale(s, s);
+    g.fillStyle = '#cfd6dc'; oval(g, 0, 168, 92, 20);                                        // stand
+    g.fillStyle = '#f2e6da'; oval(g, -34, 150, 24, 18); oval(g, 34, 150, 24, 18);
+    g.strokeStyle = '#ff9d2e'; g.lineWidth = 20; g.lineCap = 'round'; g.beginPath(); g.moveTo(58, 120); g.quadraticCurveTo(118, 110, 104, 44); g.stroke();
+    g.fillStyle = '#fbf4ec'; oval(g, 0, 92, 66, 70);
+    g.fillStyle = MINT; g.beginPath(); g.moveTo(-46, 54); g.lineTo(46, 54); g.lineTo(66, 138); g.quadraticCurveTo(0, 158, -66, 138); g.fill();   // apron
+    g.fillStyle = '#fff'; oval(g, 0, 104, 20, 14); g.fillStyle = '#fbf4ec'; oval(g, -58, 78, 18, 26, 0.7); oval(g, 58, 78, 18, 26, -0.7);
+    g.fillStyle = '#fffaf4'; g.beginPath(); g.moveTo(-88, -30); g.lineTo(-78, -116); g.lineTo(-20, -74); g.lineTo(20, -74); g.lineTo(78, -116); g.lineTo(88, -30); g.fill();
+    g.fillStyle = '#ffc2d2'; g.beginPath(); g.moveTo(-74, -60); g.lineTo(-70, -96); g.lineTo(-44, -72); g.fill(); g.beginPath(); g.moveTo(74, -60); g.lineTo(70, -96); g.lineTo(44, -72); g.fill();
+    g.fillStyle = '#fffaf4'; oval(g, 0, -12, 100, 74);
+    g.fillStyle = '#ff9d2e'; oval(g, 48, -62, 32, 16, 0.5);
+    g.fillStyle = '#2c2530'; oval(g, -40, -8, 11, 16); oval(g, 40, -8, 11, 16); g.fillStyle = '#fff'; oval(g, -36, -14, 4, 5); oval(g, 44, -14, 4, 5);
+    g.strokeStyle = '#2c2530'; g.lineWidth = 5; for (const e of [-9, 9]) { g.beginPath(); g.arc(e, 10, 9, 0, Math.PI); g.stroke(); }
+    g.fillStyle = '#ffb0c0'; oval(g, -66, 16, 15, 9); oval(g, 66, 16, 15, 9);
+    g.fillStyle = ROSE; for (const e of [-1, 1]) { g.beginPath(); g.moveTo(0, 54); g.lineTo(e * 30, 40); g.lineTo(e * 30, 70); g.fill(); } oval(g, 0, 55, 8, 8);
+    g.restore();
+  }
+  const heart = (g, x, y, s) => { g.beginPath(); g.moveTo(x, y + s); g.bezierCurveTo(x - 1.7 * s, y - 0.2 * s, x - 0.8 * s, y - 1.2 * s, x, y - 0.35 * s); g.bezierCurveTo(x + 0.8 * s, y - 1.2 * s, x + 1.7 * s, y - 0.2 * s, x, y + s); g.fill(); };
+  const text = (g, t, x, y, size, color, max, line) => { g.textAlign = 'center'; g.font = `800 ${size}px ${FONT}`; if (line) { g.lineJoin = 'round'; g.lineWidth = size / 4; g.strokeStyle = line; g.strokeText(t, x, y, max); } g.fillStyle = color; g.fillText(t, x, y, max); };
+  // Three original anime-style figures, drawn to the same frame as the cat
+  function anime(g, x, y, s, c) {
+    const line = '#3b2a3a', P = (fill, d, w = 2.4) => { const p = new Path2D(d); if (fill) { g.fillStyle = fill; g.fill(p); } if (w) { g.strokeStyle = line; g.lineWidth = w; g.stroke(p); } };
+    const both = f => { f(); g.save(); g.scale(-1, 1); f(); g.restore(); };
+    const limb = (d, color, w) => { const p = new Path2D(d); g.lineWidth = w + 4.6; g.strokeStyle = line; g.stroke(p); g.lineWidth = w; g.strokeStyle = color; g.stroke(p); };
+    const skin = '#ffe3d1', shade = '#f7bfa8';
+    g.save(); g.translate(x, y); g.scale(s, s); g.lineCap = g.lineJoin = 'round';
+    const H = g.createLinearGradient(0, -130, 0, 40); H.addColorStop(0, c.hair[0]); H.addColorStop(1, c.hair[1]);
+    g.fillStyle = '#cfd6dc'; oval(g, 0, 180, 88, 15); g.fillStyle = '#eef2f5'; oval(g, 0, 176, 84, 12);
+    // hair behind
+    if (c.style === 'twin') both(() => { P(H, 'M44 -96 C96 -112 118 -60 104 -10 C98 26 118 52 104 96 C98 74 88 78 82 92 C84 58 62 36 66 -8 C68 -40 58 -66 44 -76 Z'); P(null, 'M92 -72 C100 -30 84 10 96 58', 1.8); });
+    if (c.style === 'tail') P(H, 'M10 -122 C64 -156 112 -112 100 -48 C94 -14 112 10 94 48 C92 22 78 24 70 36 C78 -8 62 -28 58 -66 Z');
+    if (c.style === 'bob') P(H, 'M-62 -70 C-74 -20 -68 14 -50 26 C-20 34 20 34 50 26 C68 14 74 -20 62 -70 Z');
+    else P(c.hair[1], 'M-54 -70 C-60 -20 -50 6 -34 14 L34 14 C50 6 60 -20 54 -70 Z');
+    // legs and shoes
+    both(() => { limb('M17 104 L19 158', c.sock, 15); P(c.shoe, 'M8 156 L30 156 C32 164 40 168 38 176 L8 176 Z'); });
+    // clothes
+    if (c.style === 'twin') {
+      P('#fff', 'M-56 118 Q-42 128 -30 119 Q-14 130 0 120 Q14 130 30 119 Q42 128 56 118 L30 66 L-30 66 Z');
+      P(c.dress, 'M-22 56 C-34 82 -52 98 -60 112 Q-44 122 -30 113 Q-14 124 0 114 Q14 124 30 113 Q44 122 60 112 C52 98 34 82 22 56 Z');
+      P(c.dress, 'M-24 22 L24 22 L20 60 L-20 60 Z'); P('#fff', 'M-13 22 L13 22 L10 56 L-10 56 Z', 1.6); P(c.trim, 'M-21 54 L21 54 L22 62 L-22 62 Z', 1.6);
+      g.fillStyle = c.trim; for (const [a, b, r] of [[-38, 104, 6], [-12, 100, 5], [16, 104, 6], [40, 102, 5]]) star(g, a, b, r);
+    } else if (c.style === 'tail') {
+      P('#39415e', 'M-28 70 L28 70 L36 142 L4 142 L0 104 L-4 142 L-36 142 Z');
+      P('#fff', 'M-24 22 L24 22 L22 74 L-22 74 Z'); P(c.trim, 'M-24 66 L24 66 L25 78 L-25 78 Z', 1.8);
+      P(null, 'M-14 22 L4 50 M14 22 L-4 44', 2.2);
+      both(() => { P(c.dress, 'M12 20 C28 20 38 28 42 40 L56 128 L28 132 L20 60 Z'); g.fillStyle = c.trim; leaf(g, 40, 108, 9); leaf(g, 34, 74, 6); });
+    } else {
+      P('#f7f3ea', 'M-26 74 L26 74 L34 116 L4 116 L0 98 L-4 116 L-34 116 Z');
+      P(c.dress, 'M-28 22 L28 22 L32 86 L-32 86 Z'); P(null, 'M0 30 L0 86', 2); P(c.trim, 'M-32 76 L32 76 L33 87 L-33 87 Z', 1.8); g.fillStyle = '#ffe07a'; for (const b of [44, 60]) oval(g, 7, b, 2.8, 2.8);
+      P('#a8693f', 'M22 78 L56 78 L54 108 L26 108 Z'); P('#c68350', 'M21 76 L57 76 L56 90 Q39 98 22 90 Z'); limb('M-22 28 Q6 60 30 76', '#a8693f', 4);
+    }
+    // arms: one raised, one by the side
+    const cuff = c.style === 'twin' ? '#fff' : c.dress;
+    limb('M-25 32 C-42 38 -52 28 -58 12', cuff, c.style === 'tail' ? 19 : 15); limb('M-59 8 L-60 3', skin, 11);
+    if (c.style === 'bob') limb('M26 32 C40 46 46 58 42 74', cuff, 15); else { limb('M25 32 C40 44 46 56 48 70', cuff, c.style === 'tail' ? 19 : 15); limb('M49 77 L50 81', skin, 11); }
+    if (c.style === 'bob') { P('#fff', 'M-82 -22 L-40 -14 L-46 14 L-88 6 Z'); P(null, 'M-82 -22 L-66 2 L-40 -14', 2); g.fillStyle = ROSE; heart(g, -66, 1, 4); }
+    limb('M0 12 L0 22', shade, 13);
+    if (c.style === 'twin') { both(() => P(c.trim, 'M0 28 L22 18 L22 40 Z', 2)); P('#ffd84d', 'M-5 23 L5 23 L5 34 L-5 34 Z', 1.8); }
+    if (c.style === 'bob') { P(c.trim, 'M-26 18 Q0 34 26 18 L24 30 Q0 44 -24 30 Z'); P(c.trim, 'M14 28 L30 58 L18 58 L8 32 Z'); }
+    // face
+    both(() => P(skin, 'M48 -50 C62 -58 62 -30 48 -28 Z', 2));
+    P(skin, 'M-51 -72 C-54 -34 -46 -10 -22 6 Q0 20 22 6 C46 -10 54 -34 51 -72 C40 -112 -40 -112 -51 -72 Z');
+    g.fillStyle = 'rgba(255,120,130,.38)'; oval(g, -34, -13, 10, 5.5); oval(g, 34, -13, 10, 5.5);
+    both(() => {
+      g.fillStyle = '#fff'; oval(g, 24, -33, 14, 17);
+      const e = g.createLinearGradient(0, -50, 0, -16); e.addColorStop(0, c.eye[0]); e.addColorStop(1, c.eye[1]); g.fillStyle = e; oval(g, 23, -32, 11.5, 16.5);
+      g.fillStyle = 'rgba(30,16,40,.8)'; oval(g, 23, -33, 5, 8);
+      g.strokeStyle = line; g.lineWidth = 5; g.beginPath(); g.moveTo(8.5, -40); g.quadraticCurveTo(22, -58, 39, -42); g.lineTo(43, -45); g.stroke();
+      g.lineWidth = 1.8; g.beginPath(); g.moveTo(15, -15); g.quadraticCurveTo(24, -11, 32, -16); g.stroke();
+    });
+    g.fillStyle = '#fff'; for (const e of [-23, 23]) { oval(g, e - 4, -40, 4.4, 5.6); oval(g, e + 5, -24, 2.4, 3); }
+    P('#d8566b', 'M-8 -5 Q0 -2 8 -5 Q5 7 0 7 Q-5 7 -8 -5 Z', 1.8); g.strokeStyle = shade; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -16); g.lineTo(2, -14); g.stroke();
+    // hair in front
+    if (c.style === 'twin') P(H, 'M-58 -24 C-74 -96 -40 -134 0 -134 C40 -134 74 -96 58 -24 C52 -36 48 -52 44 -72 C40 -60 36 -54 28 -48 C28 -62 24 -74 18 -84 C14 -64 4 -52 -8 -46 C-6 -60 -10 -72 -14 -82 C-20 -64 -30 -54 -40 -48 C-46 -40 -52 -34 -58 -24 Z');
+    if (c.style === 'tail') P(H, 'M-58 -20 C-78 -88 -52 -126 -16 -132 L-22 -146 L4 -134 L22 -146 L24 -130 C62 -118 74 -76 57 -20 C54 -40 50 -56 42 -74 L32 -46 L18 -78 L4 -42 L-10 -78 L-26 -46 L-38 -76 C-48 -56 -54 -40 -58 -20 Z');
+    if (c.style === 'bob') P(H, 'M-62 14 C-78 -84 -50 -130 0 -130 C50 -130 78 -84 62 14 C54 6 46 -14 46 -66 C30 -58 14 -60 0 -78 C-12 -60 -30 -54 -46 -58 C-46 -14 -54 6 -62 14 Z');
+    P(null, 'M-6 -128 C-22 -114 -28 -102 -28 -86 M12 -128 C26 -116 32 -102 34 -86', 1.7);
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 6; g.beginPath(); g.arc(0, -70, 46, -2.45, -1.75); g.stroke(); g.beginPath(); g.arc(0, -70, 46, -1.5, -1.3); g.stroke();
+    both(() => { g.strokeStyle = c.hair[1]; g.lineWidth = 3.2; g.beginPath(); g.moveTo(13, -60); g.quadraticCurveTo(24, -66, 35, -59); g.stroke(); });
+    // finishing touches
+    if (c.style === 'twin') { limb('M-57 24 L-76 -34', '#d9a85c', 4); limb('M-59 8 L-60 3', skin, 11); g.lineWidth = 5; g.strokeStyle = line; g.fillStyle = '#ffd84d'; star(g, -80, -48, 20, true); star(g, -80, -48, 20); }
+    if (c.style === 'tail') { limb('M-61 8 L-86 -78', '#e8edf4', 5); limb('M-60 12 L-56 26', '#8b2f3a', 6); limb('M-70 9 L-52 4', c.trim, 3); }
+    if (c.style === 'twin') { both(() => { P(c.trim, 'M48 -92 L70 -108 L68 -78 Z', 2); P(c.trim, 'M48 -92 L30 -104 L36 -78 Z', 2); }); g.fillStyle = '#ffd84d'; star(g, 50, -92, 8); star(g, -50, -92, 8); }
+    if (c.style === 'tail') { P(c.trim, 'M34 -128 L60 -138 L56 -112 Z', 2); g.fillStyle = c.trim; leaf(g, -44, -96, 15); }
+    if (c.style === 'bob') { P('#7c4a2d', 'M-66 -88 C-40 -112 40 -112 66 -88 L64 -76 C40 -98 -40 -98 -64 -76 Z', 2); both(() => { P('#e2a94b', 'M4 -100 C10 -122 46 -118 48 -96 C46 -78 10 -78 4 -100 Z', 2.4); P('#bfeaff', 'M10 -100 C14 -114 40 -112 42 -96 C38 -84 14 -86 10 -100 Z', 1.6); }); }
+    g.restore();
+  }
+  function star(g, x, y, r, line) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * 0.48 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); line ? g.stroke() : g.fill(); }
+  function leaf(g, x, y, r) { g.beginPath(); for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7 - Math.PI / 2, q = i === 7 ? r * 0.3 : i % 2 ? r * 0.42 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); g.fillRect(x - r * 0.07, y, r * 0.14, r * 1.2); }
+  const CAST = [
+    { name: 'ルミナ', line: '星の魔法使い', body: '#b9a5ee', soft: '#cdbdf6', deep: '#6a4fb8', accent: '#e84fa0', night: ['#241c52', '#6b56b8'], mark: star, style: 'twin', hair: ['#ffd1ea', '#e77fbd'], eye: ['#5b2fa8', '#c78bff'], dress: '#5d4bc0', trim: '#ff8cc6', sock: '#fff', shoe: '#5d4bc0' },
+    { name: 'もちねこ', line: 'カフェ日和', body: MINT, soft: '#a9e4dc', deep: DEEP, accent: ROSE, night: ['#27343b', '#4b5d63'], mark: heart, cat: true },
+    { name: 'コハク', line: '紅葉の剣士', body: '#f3a35c', soft: '#f8bb80', deep: '#a83a2a', accent: '#c4302b', night: ['#3a1a24', '#a2503a'], mark: leaf, style: 'tail', hair: ['#4d5a86', '#232a4a'], eye: ['#a24a12', '#ffc95c'], dress: '#c4403a', trim: '#ffb52e', sock: '#fff', shoe: '#5a3a2c' },
+    { name: 'ソラネ', line: '空の郵便屋さん', body: '#8cc9f2', soft: '#abd9f7', deep: '#2b6fb3', accent: '#ef6a3a', night: ['#1d3a63', '#5c9ccc'], mark: heart, style: 'bob', hair: ['#fff0b8', '#eab04e'], eye: ['#0f6a78', '#6fe0d2'], dress: '#2f6fb8', trim: '#ef5a4c', sock: '#ffe3d1', shoe: '#8b5534' },
+  ];
+  const hero = (g, x, y, s, c) => c.cat ? cat(g, x, y, s) : anime(g, x, y, s * 1.04, c);
+  const BRAND = 'trivial matters';
+  function base(g, w, h, c) {
+    g.fillStyle = c.body; g.fillRect(0, 0, w, h);
+    g.fillStyle = c.soft; for (let i = 0; i < 26; i++) c.mark(g, (i * 173) % w, (i * 239) % h, 10 + i % 4 * 3);
+    g.fillStyle = c.deep; g.fillRect(0, 0, w, h * 0.022); for (let x = 0; x <= w; x += w / 10) oval(g, x, h * 0.022, w / 20, h * 0.018);
+  }
+  const face = (w, h, art) => mat('#fff', 0.32, 0, { map: paint(w, h, art), envMapIntensity: 0.22 });
+  const night = (g, c, y0, y1) => { const k = g.createLinearGradient(0, y0, 0, y1); k.addColorStop(0, c.night[0]); k.addColorStop(1, c.night[1]); return k; };
+  function logo(g, x, y, w) {                                                                // the brand, in a white pill
+    const h = w * 0.17; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, h / 2); g.fill(); text(g, BRAND, x, y + h * 0.22, h * 0.72, '#d81e5b', w * 0.86);
+  }
+  function port(g, x, y, a, b, c, s) {                                                       // oval window with the figure inside
+    g.fillStyle = '#fff'; oval(g, x, y, a + 12, b + 12); g.fillStyle = night(g, c, y - b, y + b); oval(g, x, y, a, b);
+    g.save(); g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.clip(); g.fillStyle = 'rgba(255,255,255,.2)'; for (let i = 0; i < 14; i++) c.mark(g, x - a + (i * 97) % (2 * a), y - b + (i * 151) % (2 * b), 6 + i % 3 * 3);
+    hero(g, x, y - 10 * s, s, c); g.fillStyle = 'rgba(255,255,255,.13)'; g.beginPath(); g.moveTo(x - a, y); g.lineTo(x + a * 0.5, y - b); g.lineTo(x + a * 0.9, y - b); g.lineTo(x - a, y + b * 0.36); g.fill(); g.restore();
+  }
+  const flaps = face(480, 360, (g, w, h) => {                                                 // folded card bottom
+    const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#8a8580'); s.addColorStop(1, '#75706c'); g.fillStyle = s; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(130, 190); g.lineTo(350, 190); g.lineTo(w, 0); g.fill();
+    g.strokeStyle = '#55504c'; g.lineWidth = 4; for (const p of [[0, 0, 130, 190, 0, h], [w, 0, 350, 190, w, h]]) { g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.lineTo(p[4], p[5]); g.stroke(); }
+    g.beginPath(); g.moveTo(130, 190); g.quadraticCurveTo(240, 200, 350, 188); g.stroke(); g.strokeStyle = '#a39d98'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+  });
+  function boxArt(c) {
+    const lid = face(480, 880, (g, w, h) => {                                                // window face
+      base(g, w, h, c); text(g, c.line, w / 2, 72, 36, '#fff', 380, c.deep); text(g, c.name, w / 2, 142, 74, c.accent, 420, '#fff');
+      port(g, w / 2, 445, 178, 264, c, 1.33); logo(g, w / 2, 790, 428);
+    });
+    const photo = face(480, 880, (g, w, h) => {                                               // illustration face
+      const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#fff'); s.addColorStop(1, c.soft); g.fillStyle = s; g.fillRect(0, 0, w, h);
+      g.save(); g.translate(w / 2, 450); g.fillStyle = c.body; g.globalAlpha = 0.45; for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.beginPath(); g.moveTo(0, 0); g.lineTo(-90, -700); g.lineTo(90, -700); g.fill(); } g.restore();
+      g.fillStyle = c.accent; for (let i = 0; i < 9; i++) c.mark(g, 34 + (i * 137) % 420, 210 + (i * 211) % 480, 13 + i % 3 * 6);
+      hero(g, w / 2, 470, c.cat ? 1.75 : 1.72, c); text(g, c.name, w / 2, 122, 104, '#fff', 430, c.accent); logo(g, w / 2, 826, 330); g.strokeStyle = '#fff'; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12);
+    });
+    const spine = face(880, 360, (g, w, h) => {
+      base(g, w, h, c); hero(g, 150, 172, 0.88, c); text(g, c.name, 480, 150, 100, '#fff', 380, c.accent); text(g, c.line, 480, 208, 38, '#fff', 380, c.deep); logo(g, 480, 276, 340);
+      g.fillStyle = '#fff'; g.fillRect(712, 60, 136, 240); g.fillStyle = '#333'; for (let i = 0; i < 26; i++) g.fillRect(724 + i * 4.4, 78, i % 3 ? 1.4 : 3, 74); for (let i = 0; i < 9; i++) { g.fillStyle = '#9aa7ab'; g.fillRect(724, 172 + i * 13, 112 - (i * 29) % 40, 5); }
+    });
+    const top = face(480, 360, (g, w, h) => { base(g, w, h, c); text(g, c.name, w / 2, 180, 100, '#fff', 400, c.accent); logo(g, w / 2, 260, 340); });
+    const end = face(600, 600, (g, w, h) => { base(g, w, h, c); port(g, 300, 345, 194, 194, c, 1.06); text(g, c.name, 300, 112, 88, c.accent, 480, '#fff'); });
+    const plain = face(600, 600, (g, w, h) => {
+      const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#fff'); s.addColorStop(1, c.soft); g.fillStyle = s; g.fillRect(0, 0, w, h);
+      g.fillStyle = c.body; for (let i = 0; i < 12; i++) c.mark(g, 40 + (i * 173) % 540, 60 + (i * 127) % 430, 16 + i % 3 * 8); hero(g, 300, 262, 1.36, c); logo(g, 300, 548, 440);
+    });
+    const long = face(960, 480, (g, w, h) => { base(g, w, h, c); port(g, 220, 250, 164, 194, c, 1.04); text(g, c.name, 670, 210, 130, c.accent, 480, '#fff'); text(g, c.line, 670, 288, 48, '#fff', 460, c.deep); logo(g, 670, 384, 440); });
+    return { box: [spine, spine, lid, photo, flaps, top], cube: [plain, plain, end, flaps, end, end], tall: [long, long, lid, photo, end, end], side: mat(c.deep, 0.4) };
+  }
+  const prize = mesh(cube(BOX.x, BOX.y, BOX.z), []);
+  const cubePrize = mesh(cube(1, 1, 1), []), tallPrize = mesh(cube(1, 1, 1), []);
+  const dot = mesh(new THREE.SphereGeometry(0.09, 20, 14), new THREE.MeshBasicMaterial({ color: '#ff1f7a', depthTest: false, transparent: true }), scene, 0, 0, 0, false); dot.renderOrder = 9;
+  const shown = [];                                                                          // display stock
+  let arts = [], who = 0;                                                                    // which figure is on the prize
+  function wear() { const a = arts[who]; prize.material = a.box; cubePrize.material = a.cube; tallPrize.material = a.tall; }
+  function dress() {
+    arts = CAST.map(boxArt); wear();
+    for (const s of shown) { const i = s.userData.i, a = arts[i % CAST.length], t = a.box[5]; s.material = s.userData.low ? [a.side, a.side, a.side, a.side, t, a.side] : [a.side, a.side, t, a.side, a.box[2 + (i >> 2) % 2], a.side]; }
+  }
+
+  // White drilled frame
+  const white = mat('#f3f5f7', 0.42), steel = mat('#c9cfd6', 0.25, 0.7);
+  function drilled(x, y, z, len) {                                                           // len: the axis the holes run along
+    const t = paint(64, 64, g => { g.fillStyle = '#f3f5f7'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#b9c0c8'; oval(g, 32, 32, 9, 9); g.fillStyle = '#4a525c'; oval(g, 32, 32, 7, 7); });
+    const t2 = t.clone(); t.wrapS = t.wrapT = t2.wrapS = t2.wrapT = THREE.RepeatWrapping; const n = Math.round(len / 0.36);
+    t.repeat.set(n, 1); t2.repeat.set(1, n); const u = mat('#fff', 0.42, 0, { map: t }), v = mat('#fff', 0.42, 0, { map: t2 });
+    return [cube(x, y, z), len === z ? [u, u, v, v, white, white] : len === y ? [v, v, white, white, v, v] : [white, white, u, u, u, u]];
+  }
+  const add = ([geo, m], x, y, z) => mesh(geo, m, scene, x, y, z);
+  for (const s of [-1, 1]) {
+    add(drilled(0.2, 0.26, 4.7, 4.7), s * 3.08, -0.26, -0.05);
+    for (const z of [-2.2, 2.1]) add(drilled(0.22, -FLOOR - 0.35, 0.26, -FLOOR - 0.35), s * 3.08, (FLOOR - 0.35) / 2, z);
+    mesh(cube(0.16, 9, 0.16), white, scene, s * 3.5, 1.6, -3.95);
+    mesh(cube(0.05, 9, 0.05), new THREE.MeshBasicMaterial({ color: s < 0 ? '#d6fbff' : '#ffe3f1' }), scene, s * 3.4, 1.6, -3.85, false);
+  }
+
+  // Bars: the grippy middle pair wear clear rubber sleeves, the outer pair are bare
+  for (const b of bars) {
+    b.view = new THREE.Group(); scene.add(b.view);
+    mesh(rod(b.outer ? BAR.r : BAR.r - 0.03, 6.5), b.outer ? mat('#aab4c2', 0.35, 0.25) : mat('#e6ebf1', 0.4), b.view);
+    if (!b.outer) { mesh(rod(BAR.r, 5.3), clear('#bfe6f7', 0.5), b.view); for (const x of [-2.65, -0.9, 2.65]) mesh(rod(BAR.r + 0.008, 0.16), clear('#ffffff', 0.55), b.view, x); }
+    for (const x of [-3.08, 3.08]) { mesh(cube(0.26, 0.24, 0.24), white, b.view, x); mesh(cube(0.18, 0.75, 0.14), white, b.view, x, -0.35, 0); }
+  }
+
+  // Only the back screen is tinted, faintly; the front one is perfectly clear, so nothing is drawn there
+  mesh(new THREE.PlaneGeometry(5.8, 2.35), new THREE.MeshBasicMaterial({ color: '#dff4ff', transparent: true, opacity: 0.07, depthWrite: false }), scene, 0, 1.295, -2.42, false).renderOrder = 2;
+
+  // Shelf with the harlequin mat, stock on top and below
+  const mosaic = paint(1024, 256, (g, w, h) => {
+    const C = ['#e8322e', '#ffd91f', '#35b6e6', '#f27aa4', '#c6dc2e', '#f5872b'], s = 64; let n = 0;
+    for (let y = 0; y < 4; y++) for (let x = -1; x < 17; x++) for (const up of [0, 1]) { g.fillStyle = C[(n++ * 5 + y * 2 + (x + 1) * 3) % 6]; const X = x * s + (y % 2) * 32, Y = y * s; g.beginPath(); if (up) { g.moveTo(X, Y + s); g.lineTo(X + 32, Y); g.lineTo(X + s, Y + s); } else { g.moveTo(X + 32, Y); g.lineTo(X + s, Y + s); g.lineTo(X + s + 32, Y); } g.fill(); }
+  });
+  add(drilled(6.9, 0.26, 0.08, 6.9), 0, 0.2, -2.46);
+  mesh(cube(6.9, 0.06, 1.5), [white, white, mat('#fff', 0.35, 0, { map: mosaic }), white, white, white], scene, 0, 0.34, -3.2);
+  mesh(cube(6.9, 0.08, 1.4), white, scene, 0, -1.02, -3.2);
+  mesh(new THREE.PlaneGeometry(7, 9), mat('#e9eef2', 0.6), scene, 0, 1.6, -4, false);
+  const stand = cube(1.12, 2.05, 0.84), lie = cube(1.12, 0.84, 0.9);
+  for (let i = 0; i < 6; i++) {
+    for (let r = 0; r < 3; r++) { const m = mesh(stand, [], scene, -2.88 + i * 1.152, 1.4 + r * 2.06, -3.45); m.userData.i = i + r; shown.push(m); }
+    if (i < 4) { const m = mesh(lie, [], scene, -2.6 + i * 1.18, -0.56, -3.05); m.userData.low = 1; m.userData.i = i; shown.push(m); }
+  }
+  dress();
+  document.fonts?.load(`800 20px ${FONT}`, '橋渡し CRANE GAME' + BRAND + CAST.map(c => c.name + c.line).join('')).then(() => { dress(); panel.material.map = sign(); }).catch(() => {});
+
+  // Tray, glass and trim
+  const tray = paint(1024, 1024, (g, w, h) => {
+    g.fillStyle = '#eef3f7'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c3cdd8'; g.lineWidth = 5; for (const x of [340, 684]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } g.strokeRect(20, 20, w - 40, h - 40);
+    for (const x of [60, 300, 380, 644, 724, 964]) for (const y of [60, 512, 964]) { g.fillStyle = '#aab4c0'; oval(g, x, y, 11, 11); g.fillStyle = '#5d6772'; oval(g, x, y, 5, 5); }
+  });
+  mesh(new THREE.PlaneGeometry(7, 8.2), mat('#fff', 0.25, 0, { map: tray }), scene, 0, FLOOR, 0.1, false).rotation.x = -Math.PI / 2;
+  for (const [s, c, o] of [[-1, '#6fd08c', 0.2], [1, '#d9f2ff', 0.14]]) {
+    const p = mesh(new THREE.PlaneGeometry(6.5, 9), clear(c, o), scene, s * 3.5, 1.6, -0.7, false); p.rotation.y = -s * Math.PI / 2; p.receiveShadow = false;
+  }
+  const candy = paint(64, 256, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#2ba7b8'; for (let y = -64; y < h + 64; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y - 64); g.lineTo(w, y - 32); g.lineTo(0, y + 32); g.fill(); } });
+  candy.wrapS = candy.wrapT = THREE.RepeatWrapping; candy.repeat.set(2, 6);
+  for (const x of [-3.4, 3.4]) mesh(new THREE.CylinderGeometry(0.1, 0.1, 6, 20), mat('#fff', 0.4, 0, { map: candy }), scene, x, 3.3, -2.6);
+
+  // Claw: rounded white head in a clear shell, clear elbowed arms, metal hooks
+  const RAIL = 5.55;
+  const gantry = mesh(cube(6.8, 0.16, 0.24), white, scene, 0, RAIL, 0); for (const x of [-3.3, 3.3]) mesh(cube(0.16, 0.16, 7.4), white, scene, x, RAIL, 0);
+  const carriage = mesh(cube(0.8, 0.28, 0.7), white, scene, 0, RAIL - 0.1, 0), pole = mesh(new THREE.CylinderGeometry(0.1, 0.1, 1, 20), steel);
+  const hubV = new THREE.Group(); scene.add(hubV);
+  function pill(w, h, d, bevel) {                                                            // soft rounded head shape
+    const a = w / 2 - bevel, b = h / 2 - bevel, r = Math.min(a, b) * 0.86, s = new THREE.Shape();
+    s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.quadraticCurveTo(a, -b, a, -b + r); s.lineTo(a, b - r); s.quadraticCurveTo(a, b, a - r, b); s.lineTo(-a + r, b); s.quadraticCurveTo(-a, b, -a, b - r); s.lineTo(-a, -b + r); s.quadraticCurveTo(-a, -b, -a + r, -b);
+    const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * bevel, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 8, curveSegments: 16 }); g.translate(0, 0, -(d / 2 - bevel)); return g;
+  }
+  mesh(pill(1.46, 0.78, 0.74, 0.18), mat('#fbfcfd', 0.22), hubV);
+  const shell = mesh(pill(1.72, 0.94, 0.88, 0.2), clear('#cfe6f2', 0.26), hubV); shell.receiveShadow = false; shell.renderOrder = 3;
+  const sign = () => paint(512, 288, (g, w, h) => {
+    g.fillStyle = '#b3164a'; g.fillRect(0, 0, w, h); g.fillStyle = '#c92a60'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(i * 70 - 40, h); g.lineTo(i * 70 + 40, 0); g.lineTo(i * 70 + 66, 0); g.lineTo(i * 70 - 14, h); g.fill(); }
+    cat(g, 112, 150, 0.68); text(g, 'trivial', 340, 112, 88, '#ffd91f', 290, '#5c0a26'); text(g, 'matters', 340, 188, 88, '#ffd91f', 290, '#5c0a26'); text(g, '橋渡し CRANE GAME', 340, 242, 32, '#fff', 290);
+  });
+  const panel = mesh(new THREE.PlaneGeometry(0.88, 0.5), mat('#fff', 0.25, 0, { map: sign() }), hubV, 0, 0, 0.375, false);
+  mesh(cube(0.94, 0.56, 0.02), mat('#2b2f36', 0.3), hubV, 0, 0, 0.36, false);
+  const coil = mesh(new THREE.BufferGeometry(), white);                                      // curly cable beside the pole
+  class Helix extends THREE.Curve { constructor(h) { super(); this.h = h; } getPoint(t, o = new THREE.Vector3()) { const a = t * 2 * Math.PI * 26; return o.set(Math.cos(a) * 0.075, t * this.h, Math.sin(a) * 0.075); } }
+  coil.geometry = new THREE.TubeGeometry(new Helix(1), 520, 0.02, 6);
+
+  // Arms: one clear acrylic bar with soft bends, ending in a rounded black rubber tip
+  const armMat = clear('#cfe6f2', 0.3), edgeMat = clear('#f4fbff', 0.55), hookMat = mat('#c4cbd3', 0.25, 0.75), tipMat = mat('#22262c', 0.6);
+  const bend = (pts, radii) => {                                                             // outline through pts with each corner rounded off
+    const v = pts.map(p => new THREE.Vector2(...p)), out = [v[0]];
+    for (let i = 1; i < v.length - 1; i++) {
+      const a = v[i].clone().add(v[i - 1].clone().sub(v[i]).setLength(radii[i - 1])), b = v[i].clone().add(v[i + 1].clone().sub(v[i]).setLength(radii[i - 1]));
+      for (let k = 0; k <= 12; k++) { const t = k / 12; out.push(a.clone().multiplyScalar((1 - t) ** 2).addScaledVector(v[i], 2 * t * (1 - t)).addScaledVector(b, t * t)); }
+    }
+    return out.concat(v.at(-1));
+  };
+  function strip(line, t, w, z0 = 0, round = 0) {                                             // sweep an oval section along the outline; round = length of the domed end
+    const N = 20, at = [], ix = [], n = line.length; let left = line.reduce((d, p, i) => i ? d + p.distanceTo(line[i - 1]) : 0, 0);
+    line.forEach((p, i) => {
+      if (i) left -= p.distanceTo(line[i - 1]);
+      const d = line[Math.min(n - 1, i + 1)].clone().sub(line[Math.max(0, i - 1)]).normalize(), k = left < round ? Math.sqrt(Math.max(0.0004, 1 - (1 - left / round) ** 2)) : 1;
+      for (let j = 0; j < N; j++) { const a = j / N * 2 * Math.PI, c = Math.cos(a), q = Math.sin(a), u = Math.sign(c) * Math.abs(c) ** 0.7 * t * k, v = Math.sign(q) * Math.abs(q) ** 0.5 * w * k; at.push(p.x - d.y * u, p.y + d.x * u, z0 + v); }
+      if (i) for (let j = 0; j < N; j++) { const a = (i - 1) * N + j, b = (i - 1) * N + (j + 1) % N; ix.push(a, a + N, b, b, a + N, b + N); }
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+  }
+  const along = (l, from, to) => {                                                           // part of an outline, finely divided, by distance from its end
+    const c = new THREE.CurvePath(); for (let i = 1; i < l.length; i++) if (l[i].distanceTo(l[i - 1]) > 1e-5) c.add(new THREE.LineCurve(l[i - 1], l[i]));
+    const L = c.getLength(), out = []; for (let k = 0; k <= 28; k++) out.push(c.getPointAt(Math.min(1, Math.max(0, 1 - (from + (to - from) * k / 28) / L)))); return out;
+  };
+  const outline = bend(CLAW.pts, [0.24, 0.12, 0.1]), barGeo = strip(outline.slice(0, -1).concat(along(outline, 0.12, 0.1)), 0.045, 0.1), tipGeo = strip(along(outline, 0.24, -0.0), 0.05, 0.13, 0, 0.12);
+  for (const a of arms) {
+    a.view = new THREE.Group(); scene.add(a.view);
+    const v = new THREE.Group(); v.rotation.y = a.s > 0 ? 0 : Math.PI; a.view.add(v); a.shape = v;
+    mesh(barGeo, armMat, v); mesh(tipGeo, tipMat, v);
+    for (const z of [-0.085, 0.085]) mesh(strip(outline.slice(0, -2), 0.05, 0.012, z), edgeMat, v, 0, 0, 0, false);   // bright polished edges
+    const pin = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.26, 16), hookMat, v); pin.rotation.x = Math.PI / 2;
+  }
+
+  // Aiming guide: where the head comes down, with ticks where the two hooks land
+  const guide = new THREE.Group(); scene.add(guide);
+  const gm = new THREE.MeshBasicMaterial({ color: '#e0115f', transparent: true, opacity: 0.8, depthWrite: false });
+  const beam = mesh(cube(0.022, 1, 0.022), gm, guide, 0, 0, 0, false), cross = new THREE.Group(); guide.add(cross);
+  const end = ARM.pts.at(-1), reach = CLAW.pivot + end[0] * Math.cos(CLAW.open) - end[1] * Math.sin(CLAW.open);
+  mesh(cube(reach * 2, 0.02, 0.03), gm, cross, 0, 0, 0, false); for (const x of [-reach, 0, reach]) mesh(cube(0.035, 0.02, 0.3), gm, cross, x, 0, 0, false);
+
+  /* ---------- Camera ---------- */
+  const VIEWS = { front: [0.12, 0.5], side: [-1.28, 0.42], top: [0, 1.25] };
+  let view = 'auto', yaw = 0.12, pitch = 0.5, dragY = 0, dragP = 0;
+  $('views').innerHTML = [['auto', 'Auto'], ['front', 'Front'], ['side', 'Side'], ['top', 'Above']].map(([k, t]) => `<button class="chip" data-v="${k}" aria-pressed="${k === view}">${t}</button>`).join('');
+  $('views').onclick = e => {
+    const v = e.target.dataset.v; if (!v) return;
+    view = v; dragY = dragP = 0;
+    for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.v === v);
+  };
+  let drag = null;
+  $('c').onpointerdown = e => { drag = [e.clientX, e.clientY]; $('c').setPointerCapture(e.pointerId); };
+  $('c').onpointermove = e => { if (!drag) return; dragY -= (e.clientX - drag[0]) * 0.006; dragP += (e.clientY - drag[1]) * 0.005; drag = [e.clientX, e.clientY]; };
+  $('c').onpointerup = $('c').onpointercancel = () => { drag = null; };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const target = new THREE.Vector3(0, 1.4, -0.2);
+  function camera(dt) {
+    const auto = phase === 'waitZ' || phase === 'moveZ' ? 'side' : 'front';
+    const [y, p] = VIEWS[view === 'auto' ? auto : view], k = calm.matches ? 1 : 1 - Math.exp(-dt * 5);
+    dragP = Math.max(-0.1 - p, Math.min(1.45 - p, dragP)); dragY = Math.max(-1.5 - y, Math.min(1.5 - y, dragY));
+    yaw += (y + dragY - yaw) * k; pitch += (p + dragP - pitch) * k;
+    const t = Math.tan(cam.fov * Math.PI / 360), d = Math.max(3.3 / t, 3.3 / (t * cam.aspect)) + 1.6;
+    cam.position.set(Math.sin(yaw) * Math.cos(pitch) * d, target.y + Math.sin(pitch) * d, Math.cos(yaw) * Math.cos(pitch) * d);
+    cam.lookAt(target);
+  }
+  const fit = () => {
+    const { clientWidth: w, clientHeight: h } = $('stage'); if (!w || !h) return;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+  };
+  const ro = new ResizeObserver(fit); ro.observe($('stage')); fit();
+
+  function draw() {
+    const copy = (o, b) => { o.position.copy(b.translation()); o.quaternion.copy(b.rotation()); };
+    copy(prize, box); prize.scale.set(set.bw / 10 / BOX.x, set.bh / 10 / BOX.y, set.bl / 10 / BOX.z);
+    tallPrize.visible = set.size === 'tall'; cubePrize.visible = set.size === 'cube'; prize.visible = !tallPrize.visible && !cubePrize.visible;
+    for (const p of [cubePrize, tallPrize]) { copy(p, box); p.scale.set(set.bw / 10, set.bh / 10, set.bl / 10); }
+    dot.visible = !$('panel').hidden && set.weight === 'set'; if (dot.visible) dot.position.copy(gravityPoint()).applyQuaternion(prize.quaternion).add(prize.position);
+    copy(hubV, hub); for (const a of arms) { copy(a.view, a.body); a.shape.scale.set(clawSize, clawSize, 1); } for (const b of bars) copy(b.view, b.body);
+    gantry.position.z = pos.z; carriage.position.set(pos.x, RAIL - 0.1, pos.z);
+    const top = pos.y + 0.4;
+    pole.scale.y = RAIL - top; pole.position.set(pos.x, (RAIL + top) / 2, pos.z);
+    coil.scale.y = RAIL - top; coil.position.set(pos.x - 0.26, top, pos.z);
+    guide.visible = set.guide && (phase === 'moveX' || phase === 'waitZ' || phase === 'moveZ');
+    if (guide.visible) {
+      const ray = new RAPIER.Ray({ x: pos.x, y: pos.y - 0.5, z: pos.z }, { x: 0, y: -1, z: 0 });
+      const hit = world.castRay(ray, 8, true, undefined, groups(0xffff, G_BOX | G_FIX)), len = hit ? hit.toi : 4;
+      beam.scale.y = len; beam.position.set(pos.x, pos.y - 0.5 - len / 2, pos.z); cross.position.set(pos.x, pos.y - 0.48 - len, pos.z); cross.scale.x = elbowX() / reach;
+    }
+  }
+
+  /* ---------- Controls ---------- */
+  function hold(id, k) {
+    const b = $(id), on = () => { if (b.disabled) return; wakeAudio(); held[k] = true; b.classList.add('on'); }, off = () => { held[k] = false; b.classList.remove('on'); };
+    b.addEventListener('pointerdown', e => { if (e.button) return; b.setPointerCapture(e.pointerId); on(); });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(n, off);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    const keys = k === 'x' ? ['ArrowRight', 'Digit1'] : ['ArrowUp', 'Digit2'];
+    const mine = e => !over && (!/^(range|checkbox|text)$/.test(e.target.type) && keys.includes(e.code)) || (e.target === b && (e.code === 'Space' || e.code === 'Enter'));
+    addEventListener('keydown', e => { if (mine(e)) { e.preventDefault(); if (!e.repeat) on(); } });
+    addEventListener('keyup', e => { if (mine(e)) off(); });
+    addEventListener('blur', off);
+  }
+  hold('bx', 'x'); hold('bz', 'z');
+  $('setup').onclick = () => { const p = $('panel'); p.hidden = !p.hidden; $('setup').setAttribute('aria-expanded', !p.hidden); };
+  const show = () => { const fit = SIZES[set.size].gap; $('gap').min = fit - 0.5; $('gap').max = fit + 2; $('gap').value = set.gap;   // always wide enough for this prize to fall through
+    $('gripO').textContent = set.grip + ' of 10'; $('holdO').textContent = set.hold + ' cm'; $('deepO').textContent = set.deep + ' cm'; $('gapO').textContent = set.gap + ' cm'; $('riseO').textContent = set.rise + ' cm'; $('rubO').textContent = set.rub + ' of 10';
+    $('sizeO').textContent = (`${set.bw} cm wide, ${set.bh} cm high, ${set.bl} cm long.`) + (set.size === 'cube' ? ' It starts on the back two bars: tip it forward into the middle.' : '');
+    $('byHand').hidden = set.weight === 'random';
+    $('weightO').textContent = set.weight === 'random' ? 'Every new prize hides its weight in a different place, so watch how it tips and turns. Reset box puts the same prize back.' : 'Every prize has its weight where you put it below.';
+    for (const k in PICKS) for (const b of $(k).children) b.setAttribute('aria-pressed', b.dataset.v === String(set[k])); };
+  const SLIDERS = ['grip', 'hold', 'deep', 'gap', 'rise', 'rub'];
+  const PICKS = { weight: [['random', 'Random'], ['set', 'I choose']], carry: [['off', 'Off'], ['normal', 'Normal'], ['easy', 'Easy']], size: Object.entries(SIZES).map(([k, v]) => [k, v.name]), cy: [[-LEAN.height, 'Bottom'], [0, 'Middle'], [LEAN.height, 'Top']], cx: [[-LEAN.side, 'Left'], [0, 'Middle'], [LEAN.side, 'Right']], cz: [[-LEAN.depth, 'Back'], [0, 'Middle'], [LEAN.depth, 'Front']] };
+  const pick = (k, v) => { set[k] = v; if (k === 'size') { const { bw, bh, bl, gap } = SIZES[v]; Object.assign(set, { bw, bh, bl, gap }); $('gap').value = gap; } };
+  for (const [k, list] of Object.entries(PICKS)) for (const [v, t] of list) { const b = document.createElement('button'); b.className = 'chip'; b.textContent = t; b.dataset.v = v; b.onclick = () => { pick(k, v); if (k === 'weight') { for (const c in HIDE) pick(c, 0); reweigh(); } show(); applySettings(); if (!won && k !== 'carry') resetBox(); }; $(k).append(b); }
+  for (const k of SLIDERS) { $(k).value = set[k]; $(k).oninput = () => { set[k] = +$(k).value; show(); applySettings(); if (!['grip', 'hold', 'deep', 'rub'].includes(k) && !won) resetBox(); }; }
+  $('defaults').onclick = () => { for (const k of SLIDERS) $(k).value = set[k] = DEFAULTS[k]; for (const k of ['carry', 'size', 'weight', 'cx', 'cy', 'cz']) pick(k, DEFAULTS[k]); reweigh(); show(); applySettings(); if (!won) resetBox(); };
+  for (const k of ['guide', 'music', 'sound']) { $(k).checked = set[k]; $(k).onchange = () => { set[k] = $(k).checked; }; }
+  $('reset').onclick = () => { if (!won) resetBox(); };
+  $('next').onclick = () => { if (score.plays >= TRIES) { $('win').hidden = true; return gameOver(); } who = (who + 1) % CAST.length; wear(); fresh(); };            // the next prize shows the next figure
+  show(); counters(); go('idle');
+  window.claude?.hot?.snapshot?.(() => ({ v: TUNING, set, score, box: won ? null : { p: { ...box.translation() }, r: { ...box.rotation() } } }));
+
+  /* ---------- Loop ---------- */
+  let last = performance.now(), acc = 0;
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt;
+    while (acc >= DT) { step(); acc -= DT; }
+    music();
+    draw(); camera(dt); renderer.render(scene, cam);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // For tuning from the console: crane.play(x, z) runs one full play instantly and returns the box pose.
+  window.crane = {
+    set, score, resetBox, applySettings, fresh, box, arms, pos, step, draw, music,
+    get phase() { return phase; }, get won() { return won; },
+    pose() { const p = box.translation(), q = box.rotation(), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w), 'YXZ'); return { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: Math.round(e.y * 57.3), pitch: Math.round(e.x * 57.3), roll: Math.round(e.z * 57.3), won }; },
+    play(x, z, until = 'idle') {
+      let peak = 0, n = 0; held.x = true; step();
+      while (phase === 'moveX') { held.x = pos.x < x; step(); }
+      held.x = false; held.z = true; step();
+      while (phase === 'moveZ') { held.z = pos.z > z; step(); }
+      held.z = false;
+      while (phase !== until && n++ < 6000) { step(); peak = Math.max(peak, box.translation().y); }
+      return { ...this.pose(), peak: +peak.toFixed(2) };
+    },
+  };
+}
+</script>
+</body>
+</html>
