@@ -36,6 +36,15 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 @media(prefers-reduced-motion:reduce){#win::before,#win strong{animation:none}}
 #win p{margin:0;font-size:18px}
 @media(max-height:460px){#win{gap:2px;padding:2px 12px}#win strong{font-size:clamp(18px,8vh,34px)}#win .ja{font-size:clamp(16px,7vh,30px)}#win p{font-size:14px}}
+#intro{position:fixed;inset:0;z-index:9;display:grid;align-content:safe center;justify-items:center;gap:clamp(4px,1.8vh,16px);overflow:auto;padding:16px;text-align:center;color:#fff;background:radial-gradient(circle at 50% 42%,#a3164a,#3a0a1c 72%);transition:opacity .5s}
+#intro[hidden]{display:none}#intro.out{opacity:0;pointer-events:none}
+#intro p{margin:0;font-size:clamp(18px,min(5vw,5vh),30px);animation:rise .9s .3s both}
+#intro strong{font-size:clamp(38px,min(12vw,17vh),124px);line-height:1.05;font-weight:800;color:var(--sun);-webkit-text-stroke:.14em var(--deep);paint-order:stroke fill;animation:pop .7s 1.3s cubic-bezier(.2,1.6,.4,1) both}
+#intro #cast{position:static;width:min(760px,92vw,120vh);height:auto;animation:rise .8s 2.1s both}
+#intro #introT{animation-delay:2.4s;font-weight:800}
+#begin{font-size:20px;min-height:54px;padding:0 38px;border-radius:27px;background:var(--sun);animation:rise .6s 2.7s both}#begin:disabled{background:#ffffff40;color:#fff;cursor:default}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@media(prefers-reduced-motion:reduce){#intro,#intro *{animation:none!important;transition:none}}
 #over{position:absolute;inset:0;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:10px;background:#3a0a1cf2;color:#fff;text-align:center;padding:16px;-webkit-user-select:text;user-select:text}
 body:has(#over:not([hidden])) footer{display:none}body:has(#over:not([hidden])){padding-bottom:12px}
 #over[hidden],#entry[hidden],#overNote:empty{display:none}
@@ -60,6 +69,8 @@ body:has(#over:not([hidden])) footer{display:none}body:has(#over:not([hidden])){
 #panel .pick{display:grid;gap:6px;font-size:15px}
 #panel .pick div{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #panel .pick button{padding:0 4px}#panel .pick button[aria-pressed=true]{background:var(--deep)}
+#lock{display:grid;gap:8px;background:var(--sun);border-radius:12px;padding:10px 12px;font-weight:800}#lock[hidden],#restart[hidden]{display:none}#panel #lock .chip{background:#fff}#restart:disabled{opacity:.55;cursor:default}
+#tune{display:grid;gap:10px;border:0;margin:0;padding:0}#tune:disabled{opacity:.5}#tune:disabled *{cursor:default}
 #panel h2{font-size:18px;line-height:1.2;margin:4px 0 0}
 #panel p{margin:0;font-size:14px}
 #panel .chip{background:var(--pale)}
@@ -75,6 +86,13 @@ footer{display:flex;justify-content:center;align-items:center;gap:clamp(24px,9vw
 </style>
 </head>
 <body>
+<section id="intro" aria-label="Opening">
+  <p>presented by</p>
+  <strong>trivial matters</strong>
+  <canvas id="cast" width="1200" height="370" aria-hidden="true"></canvas>
+  <p id="introT"><span lang="ja">橋渡し</span> crane game</p>
+  <button class="chip" id="begin" disabled>Loading…</button>
+</section>
 <header>
   <h1>trivial matters <small>橋渡し crane game</small></h1>
   <dl class="count">
@@ -89,6 +107,8 @@ footer{display:flex;justify-content:center;align-items:center;gap:clamp(24px,9vw
   <div id="tools"><button class="chip" id="reset">Reset box</button><button class="chip" id="setup" aria-expanded="false" aria-controls="panel">Setup</button></div>
   <div id="msg" role="status">Loading the machine…</div>
   <div id="panel" hidden>
+    <div id="lock"><p id="lockT"></p><button class="chip" id="restart">Start a new game</button></div>
+    <fieldset id="tune">
     <h2>Machine</h2>
     <label for="grip">Grip strength <output id="gripO"></output><input id="grip" type="range" min="1" max="10" step="1"></label>
     <label for="hold">Box lift before the grip loosens <output id="holdO"></output><input id="hold" type="range" min="3" max="26" step="1"></label>
@@ -112,11 +132,12 @@ footer{display:flex;justify-content:center;align-items:center;gap:clamp(24px,9vw
     <p>While this panel is open, the pink dot shows the centre of gravity.</p>
     </div>
     <p>Changing the box or moving a bar puts the box back at the start.</p>
+    <button class="chip" id="defaults">Back to default settings</button>
+    </fieldset>
     <h2>Display and sound</h2>
     <label class="tick" for="guide"><input id="guide" type="checkbox">Show aiming guide</label>
     <label class="tick" for="music"><input id="music" type="checkbox">Music while the claw moves</label>
     <label class="tick" for="sound"><input id="sound" type="checkbox">Sound effects</label>
-    <button class="chip" id="defaults">Back to default settings</button>
   </div>
   <div id="win" hidden><canvas id="confetti" aria-hidden="true"></canvas><strong>Congratulations!</strong><strong lang="ja" class="ja">おめでとう！</strong><p id="winT"></p><button class="chip" id="next">Set up the next box</button></div>
   <section id="over" aria-labelledby="overH" hidden>
@@ -192,6 +213,11 @@ const DEFAULTS = { grip: 5, hold: 6, deep: 6, gap: 12, rise: 1, rub: 4, guide: t
   weight: 'random',        // 'random' = every new box hides its centre of gravity somewhere else, 'set' = chosen in Setup
   cx: 0, cy: 0, cz: 0 };       // centre of gravity, % of the way from the middle to the right / top / front face
 
+// The opening covers the page until the player presses Start; nothing behind it can be used meanwhile.
+const behind = on => { for (const e of document.querySelectorAll('header,main,footer')) e.inert = on; };
+const shut = () => { behind(false); $('intro').hidden = true; };
+behind(true);
+
 let THREE, RAPIER;
 try {
   [THREE, RAPIER] = await Promise.all([
@@ -203,6 +229,7 @@ try {
   hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 } catch (e) {
   console.error(e);
+  shut();
   say('The machine could not load. Check your connection and reload.');
 }
 
@@ -210,7 +237,7 @@ function start(saved) {
   saved = saved ?? {};
   const old = saved.set ?? {}, keep = saved.v === TUNING ? old : Object.fromEntries(['guide', 'music', 'sound'].filter(k => k in old).map(k => [k, old[k]]));
   const set = { ...DEFAULTS, ...keep };
-  const score = { plays: 0, wins: 0, since: 0, points: 0, listed: false, ...('points' in (saved.score ?? {}) ? saved.score : {}) };     // listed: this game's name is already on the billboard
+  const score = { plays: 0, wins: 0, since: 0, points: 0, listed: false, practice: false, ...('points' in (saved.score ?? {}) ? saved.score : {}) };     // listed: this game's name is already on the billboard
 
   /* ---------- Physics ---------- */
   const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
@@ -311,6 +338,7 @@ function start(saved) {
       c.setCollisionGroups(groups(G_ARM, G_BOX | G_FIX)); c.setFriction(p === 'drop' ? 0.03 : i > 1 ? CLAW.tipGrip : 0.35); c.setFrictionCombineRule(RAPIER.CoefficientCombineRule[p === 'drop' ? 'Min' : 'Average']);
     }
     say(p === 'idle' && score.plays >= TRIES ? 'That was your last play' : TEXT[carry && (p === 'top' || p === 'home') ? 'carry' : p]);
+    lock();
     $('bx').disabled = !(p === 'idle' && score.plays < TRIES || p === 'moveX');
     $('bz').disabled = !(p === 'waitZ' || p === 'moveZ');
     if (p === 'idle' || p === 'waitZ') sfx('ready');
@@ -440,7 +468,7 @@ function start(saved) {
   function machine() {
     timer += DT;
     if (phase === 'idle') toward('y', topY(), 1);
-    if (phase === 'idle' && held.x && !won && !over && score.plays < TRIES) { score.plays++; score.since++; counters(); go('moveX'); }
+    if (phase === 'idle' && held.x && !won && !over && score.plays < TRIES) { if (!score.plays) score.practice = changed(); score.plays++; score.since++; counters(); go('moveX'); }
     else if (phase === 'moveX') { if (toward('x', CLAW.maxX, CLAW.speed) || !held.x) go('waitZ'); }
     else if (phase === 'waitZ' && held.z) go('moveZ');
     else if (phase === 'moveZ') { if (toward('z', CLAW.minZ, CLAW.speed) || !held.z) { pushed = 0; go('open'); } }
@@ -583,7 +611,7 @@ function start(saved) {
       return li;
     }));
   }
-  const qualifies = () => score.points > 0 && !score.listed && (rows.length < SLOTS || score.points > rows[SLOTS - 1].points);
+  const qualifies = () => !score.practice && score.points > 0 && !score.listed && (rows.length < SLOTS || score.points > rows[SLOTS - 1].points);
   async function gameOver() {
     const g = ++game; over = true; mine = null; rows = []; held.x = held.z = false; $('bx').disabled = $('bz').disabled = true; $('panel').hidden = true; $('setup').setAttribute('aria-expanded', false);
     say('GAME OVER');
@@ -592,6 +620,7 @@ function start(saved) {
     const ok = await loadBoard();
     if (g !== game || !over) return;
     if (!ok) $('overNote').textContent = 'The shared billboard could not be reached. These are the scores saved in this browser.';
+    if (score.practice) $('overNote').textContent = 'This was a practice game on a changed machine, so the score does not go on the billboard.';
     drawBoard(); $('entry').hidden = !qualifies();
     if (!$('entry').hidden) $('name').focus({ preventScroll: true });
   }
@@ -608,8 +637,8 @@ function start(saved) {
     score.listed = true; mine = id; rows = rank([...rows, { ...row, id }]); drawBoard();
     $('entry').hidden = true; $('overNote').textContent = note || 'Your name is on the billboard!'; $('board').querySelector('.me')?.scrollIntoView({ block: 'nearest' }); $('again').focus({ preventScroll: true });
   };
-  $('again').onclick = () => {
-    game++; over = false; Object.assign(score, { plays: 0, wins: 0, since: 0, points: 0, listed: false }); $('over').hidden = true; $('name').value = '';
+  $('again').onclick = $('restart').onclick = () => {
+    game++; over = false; Object.assign(score, { plays: 0, wins: 0, since: 0, points: 0, listed: false, practice: false }); $('over').hidden = true; $('name').value = '';
     who = (who + 1) % CAST.length; wear(); fresh(); counters(); if (phase === 'idle') go('idle');
   };
   function win() {
@@ -638,7 +667,14 @@ function start(saved) {
   }
   function fresh() { won = false; score.since = 0; $('win').hidden = true; reweigh(); applySettings(); resetBox(); }
   function counters() {
-    $('money').textContent = '¥' + (MONEY - score.plays * PRICE).toLocaleString('en'); $('plays').textContent = TRIES - score.plays; $('points').textContent = score.points;
+    $('money').textContent = '¥' + (MONEY - score.plays * PRICE).toLocaleString('en'); $('plays').textContent = TRIES - score.plays; $('points').textContent = score.points; lock();
+  }
+  // The machine can only be changed before the first play, and a game on a changed machine is practice: every score on the billboard comes from the same machine.
+  function changed() { return ['grip', 'hold', 'deep', 'gap', 'rise', 'rub', 'carry', 'size', 'weight'].some(k => set[k] !== DEFAULTS[k]); }
+  function lock() {
+    const on = score.plays > 0, practice = on ? score.practice : changed();
+    $('tune').disabled = on; $('restart').hidden = !on; $('restart').disabled = phase !== 'idle'; $('lock').hidden = !on && !practice;
+    $('lockT').textContent = on ? 'The machine is locked during a game.' + (practice ? ' This is a practice game: its score will not go on the billboard.' : ' Start a new game to change it.') : 'With these changes, the next game is practice: its score will not go on the billboard.';
   }
 
   /* ---------- Sound ---------- */
@@ -652,6 +688,7 @@ function start(saved) {
     if (!ac || !set.sound) return;
     if (n === 'ready') { tone(880, 0, 0.12); tone(1175, 0.1, 0.18); }
     if (n === 'grab') tone(160, 0, 0.25, 'square', 0.05);
+    if (n === 'open') [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.11, 0.35));
     if (n === 'win') [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.3));
   }
   function wakeAudio() {
@@ -1065,7 +1102,7 @@ function start(saved) {
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(n, off);
     b.addEventListener('contextmenu', e => e.preventDefault());
     const keys = k === 'x' ? ['ArrowRight', 'Digit1'] : ['ArrowUp', 'Digit2'];
-    const mine = e => !over && (!/^(range|checkbox|text)$/.test(e.target.type) && keys.includes(e.code)) || (e.target === b && (e.code === 'Space' || e.code === 'Enter'));
+    const mine = e => $('intro').hidden && !over && (!/^(range|checkbox|text)$/.test(e.target.type) && keys.includes(e.code)) || (e.target === b && (e.code === 'Space' || e.code === 'Enter'));
     addEventListener('keydown', e => { if (mine(e)) { e.preventDefault(); if (!e.repeat) on(); } });
     addEventListener('keyup', e => { if (mine(e)) off(); });
     addEventListener('blur', off);
@@ -1077,6 +1114,7 @@ function start(saved) {
     $('sizeO').textContent = (`${set.bw} cm wide, ${set.bh} cm high, ${set.bl} cm long.`) + (set.size === 'cube' ? ' It starts on the back two bars: tip it forward into the middle.' : '');
     $('byHand').hidden = set.weight === 'random';
     $('weightO').textContent = set.weight === 'random' ? 'Every new prize hides its weight in a different place, so watch how it tips and turns. Reset box puts the same prize back.' : 'Every prize has its weight where you put it below.';
+    lock();
     for (const k in PICKS) for (const b of $(k).children) b.setAttribute('aria-pressed', b.dataset.v === String(set[k])); };
   const SLIDERS = ['grip', 'hold', 'deep', 'gap', 'rise', 'rub'];
   const PICKS = { weight: [['random', 'Random'], ['set', 'I choose']], carry: [['off', 'Off'], ['normal', 'Normal'], ['easy', 'Easy']], size: Object.entries(SIZES).map(([k, v]) => [k, v.name]), cy: [[-LEAN.height, 'Bottom'], [0, 'Middle'], [LEAN.height, 'Top']], cx: [[-LEAN.side, 'Left'], [0, 'Middle'], [LEAN.side, 'Right']], cz: [[-LEAN.depth, 'Back'], [0, 'Middle'], [LEAN.depth, 'Front']] };
@@ -1088,6 +1126,13 @@ function start(saved) {
   $('reset').onclick = () => { if (!won) resetBox(); };
   $('next').onclick = () => { if (score.plays >= TRIES) { $('win').hidden = true; return gameOver(); } who = (who + 1) % CAST.length; wear(); fresh(); };            // the next prize shows the next figure
   show(); counters(); go('idle');
+  // The opening: the four figures from the boxes, then Start (which also lets the browser play sound).
+  if (score.plays) shut();
+  else {
+    const g = $('cast').getContext('2d'); CAST.forEach((c, i) => hero(g, 150 + i * 300, 172, 0.95, c));
+    $('begin').textContent = 'Start'; $('begin').disabled = false; $('begin').focus({ preventScroll: true });
+    $('begin').onclick = () => { $('begin').disabled = true; wakeAudio(); sfx('open'); behind(false); $('intro').classList.add('out'); setTimeout(shut, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500); };
+  }
   window.claude?.hot?.snapshot?.(() => ({ v: TUNING, set, score, box: won ? null : { p: { ...box.translation() }, r: { ...box.rotation() } } }));
 
   /* ---------- Loop ---------- */
